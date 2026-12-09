@@ -35,13 +35,16 @@ refactor, so focused contributions are the most helpful.
 
 ## Testing
 
-Run the tests that touch your change before opening a PR. The test suite is
-being migrated to pytest (see the open issues); until then, run the relevant
-script from the repository root, for example:
+Run the tests that touch your change before opening a PR. The router tests
+use pytest and need no network, models or API keys. From the repository root:
 
 ```bash
-python -m tests.test_router
+python -m pip install -r requirements-dev.txt
+python -m pytest tests/test_router.py -q
 ```
+
+Other test scripts are still being migrated to pytest. Run those scripts
+individually as needed.
 
 Some test scripts still use old import paths from before the folder
 reorganization and fail to import; fixing that is one of the open issues.
