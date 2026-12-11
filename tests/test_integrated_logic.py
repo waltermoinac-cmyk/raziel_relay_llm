@@ -27,10 +27,10 @@ print()
 print("[PASO 1] Importando RazielLogic...")
 try:
     from logic import RazielLogic
-    print("✓ RazielLogic importado correctamente")
+    print("[OK] RazielLogic importado correctamente")
     print()
 except ImportError as e:
-    print(f"✗ Error importando RazielLogic: {e}")
+    print(f"[FAIL] Error importando RazielLogic: {e}")
     sys.exit(1)
 
 # PASO 2: Inicializar con Claude habilitado
@@ -40,10 +40,10 @@ print()
 
 try:
     raziel = RazielLogic(enable_claude=True)
-    print("✓ RazielLogic inicializado")
+    print("[OK] RazielLogic inicializado")
     print()
 except Exception as e:
-    print(f"✗ Error inicializando: {e}")
+    print(f"[FAIL] Error inicializando: {e}")
     import traceback
     traceback.print_exc()
     sys.exit(1)
@@ -70,7 +70,7 @@ try:
     print()
     
 except Exception as e:
-    print(f"✗ Error obteniendo status: {e}")
+    print(f"[FAIL] Error obteniendo status: {e}")
     import traceback
     traceback.print_exc()
 
@@ -114,7 +114,7 @@ try:
     print()
     
 except Exception as e:
-    print(f"✗ Error durante procesamiento: {e}")
+    print(f"[FAIL] Error durante procesamiento: {e}")
     import traceback
     traceback.print_exc()
     sys.exit(1)
@@ -126,7 +126,7 @@ print("═" * 80)
 print()
 
 if result['status'] == 'success':
-    print("✓ TEST EXITOSO")
+    print("[OK] TEST EXITOSO")
     print()
     print("Conclusiones:")
     print("  1. RazielLogic se inicializó correctamente")
@@ -149,9 +149,9 @@ if result['status'] == 'success':
         print("  5. Sistema operando con Gemini + GPT-4o")
     
     print()
-    print("✓ RAZIEL RELAY LLM TRI-MODELO VALIDADO")
+    print("[OK] RAZIEL RELAY LLM TRI-MODELO VALIDADO")
 else:
-    print("⚠ TEST CON ADVERTENCIAS")
+    print("[WARN] TEST CON ADVERTENCIAS")
     print()
     print(f"  Error: {result.get('error', 'Unknown')}")
 
