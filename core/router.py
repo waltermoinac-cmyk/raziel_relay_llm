@@ -341,7 +341,7 @@ class IntelligentRouter:
         
         explanation = f"""
 ╔════════════════════════════════════════════════════════════════════╗
-║ 🧭 ROUTING DECISION                                                ║
+║ ROUTING DECISION                                                   ║
 ╠════════════════════════════════════════════════════════════════════╣
 ║ Complexity:  {decision.complexity.value.upper():<50} ║
 ║ Models:      {models_str:<50} ║
