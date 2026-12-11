@@ -181,7 +181,7 @@ class IntelligentRouter:
                 complexity=complexity,
                 use_gemini=True,
                 use_gpt4o=False,
-                use_claude=False,
+                use_claude=force_claude,
                 tier="free",
                 reasoning="Simple query - Gemini only for speed and cost efficiency",
                 keywords_found=keywords
@@ -193,7 +193,7 @@ class IntelligentRouter:
                 complexity=complexity,
                 use_gemini=True,
                 use_gpt4o=True,
-                use_claude=False,
+                use_claude=force_claude,
                 tier=user_tier,
                 reasoning="Moderate complexity - Gemini context + GPT-4o response",
                 keywords_found=keywords
@@ -206,7 +206,7 @@ class IntelligentRouter:
                 complexity=complexity,
                 use_gemini=True,
                 use_gpt4o=True,
-                use_claude=False,
+                use_claude=force_claude,
                 tier="premium",  # Forzar premium para consultas complejas
                 reasoning="Complex/code query - Gemini context + GPT-4o (better for code)",
                 keywords_found=keywords
@@ -219,7 +219,7 @@ class IntelligentRouter:
                 complexity=complexity,
                 use_gemini=True,
                 use_gpt4o=True,
-                use_claude=True or force_claude,
+                use_claude=True,
                 tier="premium",  # Forzar premium para contenido místico
                 reasoning="Mystical/Sefer Raziel query - Full tri-model for maximum depth",
                 keywords_found=keywords
@@ -230,7 +230,7 @@ class IntelligentRouter:
             complexity=QueryComplexity.MODERATE,
             use_gemini=True,
             use_gpt4o=True,
-            use_claude=False,
+            use_claude=force_claude,
             tier=user_tier,
             reasoning="Fallback decision - default to Gemini + GPT-4o",
             keywords_found=keywords
