@@ -1,216 +1,89 @@
-"""
-Test Router - Sistema de Enrutamiento Inteligente
-═══════════════════════════════════════════════════════════════════════════════
-"Before deploying to production, test every pathway, every decision."
-— Engineering Protocols, Raziel Relay LLM
+"""Offline regression tests for query classification, routing and fallback."""
 
-Tests del sistema de enrutamiento inteligente que valida:
-- Clasificación correcta de complejidad
-- Decisiones de enrutamiento apropiadas
-- Fallback automático ante fallos
-═══════════════════════════════════════════════════════════════════════════════
-"""
+import pytest
 
-import sys
-from router import IntelligentRouter, QueryComplexity, route_query
+from core.router import IntelligentRouter, QueryComplexity, route_query
 
-print("═" * 80)
-print("TEST DEL SISTEMA DE ENRUTAMIENTO INTELIGENTE")
-print("═" * 80)
-print()
 
-# Inicializar router
-router = IntelligentRouter()
-
-# Test cases por complejidad
-test_cases = [
-    # SIMPLE
-    {
-        "query": "Hola",
-        "expected_complexity": QueryComplexity.SIMPLE,
-        "expected_models": {"gemini": True, "gpt4o": False, "claude": False}
-    },
-    {
-        "query": "¿Cómo estás?",
-        "expected_complexity": QueryComplexity.SIMPLE,
-        "expected_models": {"gemini": True, "gpt4o": False, "claude": False}
-    },
-    
-    # MODERATE
-    {
-        "query": "¿Puedes explicarme cómo funciona un algoritmo?",
-        "expected_complexity": QueryComplexity.MODERATE,
-        "expected_models": {"gemini": True, "gpt4o": True, "claude": False}
-    },
-    {
-        "query": "Necesito optimizar el performance de mi aplicación",
-        "expected_complexity": QueryComplexity.MODERATE,
-        "expected_models": {"gemini": True, "gpt4o": True, "claude": False}
-    },
-    
-    # COMPLEX (con código)
-    {
-        "query": "def factorial(n): return 1 if n == 0 else n * factorial(n-1). ¿Cómo optimizar esto?",
-        "expected_complexity": QueryComplexity.COMPLEX,
-        "expected_models": {"gemini": True, "gpt4o": True, "claude": False}
-    },
-    {
-        "query": "Tengo un sistema con algoritmos complejos y estructuras de datos avanzadas",
-        "expected_complexity": QueryComplexity.COMPLEX,
-        "expected_models": {"gemini": True, "gpt4o": True, "claude": False}
-    },
-    
-    # MYSTICAL
-    {
-        "query": "¿Qué dice el Sefer Raziel sobre la iluminación espiritual?",
-        "expected_complexity": QueryComplexity.MYSTICAL,
-        "expected_models": {"gemini": True, "gpt4o": True, "claude": True}
-    },
-    {
-        "query": "Cuéntame sobre la sabiduría del ángel Raziel y la transformación de la conciencia",
-        "expected_complexity": QueryComplexity.MYSTICAL,
-        "expected_models": {"gemini": True, "gpt4o": True, "claude": True}
-    },
+CASES = [
+    ("Hola", QueryComplexity.SIMPLE, (True, False, False)),
+    ("¿Cómo estás?", QueryComplexity.SIMPLE, (True, False, False)),
+    ("¿Puedes explicarme cómo funciona un algoritmo?",
+     QueryComplexity.MODERATE, (True, True, False)),
+    ("Necesito optimizar el performance de mi aplicación",
+     QueryComplexity.MODERATE, (True, True, False)),
+    ("def factorial(n): return 1 if n == 0 else n * factorial(n-1). ¿Cómo optimizar esto?",
+     QueryComplexity.COMPLEX, (True, True, False)),
+    ("Tengo un sistema con algoritmos complejos y estructuras de datos avanzadas",
+     QueryComplexity.COMPLEX, (True, True, False)),
+    ("¿Qué dice el Sefer Raziel sobre la iluminación espiritual?",
+     QueryComplexity.MYSTICAL, (True, True, True)),
+    ("Cuéntame sobre la sabiduría del ángel Raziel y la transformación de la conciencia",
+     QueryComplexity.MYSTICAL, (True, True, True)),
 ]
 
-print("[TEST 1] Clasificación de Complejidad")
-print("─" * 80)
 
-passed = 0
-failed = 0
+def models(decision):
+    return decision.use_gemini, decision.use_gpt4o, decision.use_claude
 
-for i, test in enumerate(test_cases, 1):
-    query = test["query"]
-    expected = test["expected_complexity"]
-    
+
+@pytest.fixture
+def router():
+    return IntelligentRouter()
+
+
+@pytest.mark.parametrize("query,expected,expected_models", CASES)
+def test_classification(router, query, expected, expected_models):
     complexity, keywords = router.classify_query(query)
-    
-    if complexity == expected:
-        print(f"✓ Test {i}: {expected.value.upper()}")
-        print(f"  Query: '{query[:60]}...'")
-        print(f"  Keywords found: {len(keywords)}")
-        passed += 1
-    else:
-        print(f"✗ Test {i}: FAILED")
-        print(f"  Query: '{query[:60]}...'")
-        print(f"  Expected: {expected.value}, Got: {complexity.value}")
-        failed += 1
-    print()
+    assert complexity == expected
+    assert isinstance(keywords, list)
 
-print(f"Results: {passed} passed, {failed} failed")
-print()
 
-# Test 2: Decisiones de Enrutamiento
-print("[TEST 2] Decisiones de Enrutamiento")
-print("─" * 80)
+@pytest.mark.parametrize("tier", ["free", "premium"])
+@pytest.mark.parametrize("query,expected,expected_models", CASES)
+def test_routing(query, expected, expected_models, tier):
+    decision = route_query(query, tier)
+    assert decision.complexity == expected
+    assert models(decision) == expected_models
+    expected_tier = {
+        QueryComplexity.SIMPLE: "free",
+        QueryComplexity.MODERATE: tier,
+        QueryComplexity.COMPLEX: "premium",
+        QueryComplexity.MYSTICAL: "premium",
+    }[expected]
+    assert decision.tier == expected_tier
 
-passed_routing = 0
-failed_routing = 0
 
-for i, test in enumerate(test_cases, 1):
-    query = test["query"]
-    expected_models = test["expected_models"]
-    
-    decision = route_query(query, "free")
-    
-    models_match = (
-        decision.use_gemini == expected_models["gemini"] and
-        decision.use_gpt4o == expected_models["gpt4o"] and
-        decision.use_claude == expected_models["claude"]
-    )
-    
-    if models_match:
-        models_str = []
-        if decision.use_gemini:
-            models_str.append("Gemini")
-        if decision.use_gpt4o:
-            models_str.append("GPT-4o")
-        if decision.use_claude:
-            models_str.append("Claude")
-        
-        print(f"✓ Test {i}: {' + '.join(models_str)}")
-        print(f"  Complexity: {decision.complexity.value}")
-        print(f"  Tier: {decision.tier}")
-        passed_routing += 1
-    else:
-        print(f"✗ Test {i}: FAILED")
-        print(f"  Expected: G={expected_models['gemini']}, GPT={expected_models['gpt4o']}, C={expected_models['claude']}")
-        print(f"  Got: G={decision.use_gemini}, GPT={decision.use_gpt4o}, C={decision.use_claude}")
-        failed_routing += 1
-    print()
-
-print(f"Results: {passed_routing} passed, {failed_routing} failed")
-print()
-
-# Test 3: Fallback Handling
-print("[TEST 3] Fallback Automático")
-print("─" * 80)
-
-original_decision = route_query("¿Qué dice el Sefer Raziel?", "premium")
-print(f"Decisión original: Gemini={original_decision.use_gemini}, "
-      f"GPT4o={original_decision.use_gpt4o}, Claude={original_decision.use_claude}")
-print()
-
-# Simular fallo de Claude
-fallback_decision = router.handle_fallback(
-    original_decision,
-    "claude",
-    Exception("Error 529: Overloaded")
+@pytest.mark.parametrize(
+    "failed,expected_models,expected_tier",
+    [
+        ("claude", (True, True, False), "premium"),
+        ("gemini", (False, True, True), "premium"),
+        ("gpt4o", (True, False, False), "free"),
+    ],
 )
+def test_fallback(router, failed, expected_models, expected_tier):
+    original = router.make_routing_decision("¿Qué dice el Sefer Raziel?", "premium")
+    fallback = router.handle_fallback(original, failed, RuntimeError("test failure"))
+    assert fallback is not original
+    assert fallback.complexity == original.complexity
+    assert models(fallback) == expected_models
+    assert fallback.tier == expected_tier
+    assert models(original) == (True, True, True)
+    assert original.tier == "premium"
+    assert router.get_fallback_stats() == {
+        "total_fallbacks": 1, "by_model": {failed: 1}
+    }
 
-print(f"Después de fallback Claude:")
-print(f"  Gemini={fallback_decision.use_gemini}, "
-      f"GPT4o={fallback_decision.use_gpt4o}, Claude={fallback_decision.use_claude}")
-print(f"  Reasoning: {fallback_decision.reasoning}")
-print()
 
-if not fallback_decision.use_claude and fallback_decision.use_gemini and fallback_decision.use_gpt4o:
-    print("✓ Fallback de Claude funciona correctamente")
-else:
-    print("✗ Fallback de Claude falló")
-print()
-
-# Test 4: Estadísticas de Fallback
-print("[TEST 4] Estadísticas de Fallback")
-print("─" * 80)
-
-# Generar algunos fallbacks
-router.handle_fallback(original_decision, "claude", Exception("Error 529"))
-router.handle_fallback(original_decision, "gemini", Exception("Error 404"))
-
-stats = router.get_fallback_stats()
-print(f"Total fallbacks: {stats['total_fallbacks']}")
-print(f"Por modelo: {stats['by_model']}")
-print()
-
-if stats['total_fallbacks'] > 0:
-    print("✓ Tracking de fallbacks funciona")
-else:
-    print("✗ Tracking de fallbacks falló")
-print()
-
-# Reporte Final
-print("═" * 80)
-print("REPORTE FINAL")
-print("═" * 80)
-print()
-
-total_tests = passed + failed + passed_routing + failed_routing + 2
-total_passed = passed + passed_routing + 2  # +2 por tests de fallback
-total_failed = failed + failed_routing
-
-if total_failed == 0:
-    print("✓ TODOS LOS TESTS PASARON")
-    print()
-    print("El Sistema de Enrutamiento Inteligente está listo para producción:")
-    print("  • Clasificación de complejidad funciona correctamente")
-    print("  • Decisiones de enrutamiento son apropiadas")
-    print("  • Fallback automático está operacional")
-    print("  • Tracking de estadísticas funciona")
-else:
-    print(f"⚠ {total_failed}/{total_tests} TESTS FALLARON")
-    print()
-    print("Revisar los tests que fallaron antes de ir a producción.")
-
-print()
-print("═" * 80)
+def test_fallback_statistics(router):
+    assert router.get_fallback_stats() == {"total_fallbacks": 0, "by_model": {}}
+    original = router.make_routing_decision("¿Qué dice el Sefer Raziel?", "premium")
+    for failed in ("claude", "claude", "gemini"):
+        router.handle_fallback(original, failed, RuntimeError("test failure"))
+    assert router.get_fallback_stats() == {
+        "total_fallbacks": 3, "by_model": {"claude": 2, "gemini": 1}
+    }
+    assert IntelligentRouter().get_fallback_stats() == {
+        "total_fallbacks": 0, "by_model": {}
+    }
