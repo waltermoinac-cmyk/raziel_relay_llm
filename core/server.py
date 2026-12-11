@@ -264,7 +264,7 @@ if __name__ == "__main__":
     import uvicorn
     
     print("╔═══════════════════════════════════════════════════════════════════════╗")
-    print("║               🌟 RAZIEL RELAY LLM WEB SERVER 🌟                       ║")
+    print("║                      RAZIEL RELAY LLM WEB SERVER                      ║")
     print("╚═══════════════════════════════════════════════════════════════════════╝")
     print()
     print("Master Mandate: Active")

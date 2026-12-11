@@ -142,7 +142,7 @@ class WisdomResearch:
         with open(self.metadata_path, 'wb') as f:
             pickle.dump(self.paper_metadata, f)
         
-        logger.info("✓ Knowledge preserved to disk")
+        logger.info("[OK] Knowledge preserved to disk")
     
     def search_google_scholar(self, query: str, max_results: int = 5) -> List[Dict[str, Any]]:
         """
@@ -419,7 +419,7 @@ class WisdomResearch:
         # Persist to disk
         self._save_index_and_metadata()
         
-        logger.info(f"✓ {len(papers)} papers added. Total in memory: {self.index.ntotal}")
+        logger.info(f"[OK] {len(papers)} papers added. Total in memory: {self.index.ntotal}")
     
     def retrieve_similar(self, query: str, k: int = 3) -> List[Dict[str, Any]]:
         """

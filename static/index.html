@@ -270,12 +270,12 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>⚡ RAZIEL RELAY LLM ⚡</h1>
+            <h1>RAZIEL RELAY LLM</h1>
             <div class="subtitle">"An AI Agent Guided by the Master Mandate and Asimov's Vision"</div>
         </div>
         
         <div class="status-panel">
-            <h3 style="color: #00d4ff; margin-bottom: 15px;">📊 System Status</h3>
+            <h3 style="color: #00d4ff; margin-bottom: 15px;">System Status</h3>
             <div class="status-grid" id="statusGrid">
                 <div class="status-item">
                     <label>Loading...</label>
@@ -287,18 +287,18 @@
         <div class="chat-interface">
             <div class="tier-selector">
                 <div class="tier-option selected" data-tier="free" onclick="selectTier('free')">
-                    <div class="tier-name">🆓 Free Tier</div>
+                    <div class="tier-name">Free Tier</div>
                     <div class="tier-desc">Free models (Groq / OpenRouter / Ollama)</div>
                 </div>
                 <div class="tier-option" data-tier="premium" onclick="selectTier('premium')">
-                    <div class="tier-name">💎 Premium Tier</div>
+                    <div class="tier-name">Premium Tier</div>
                     <div class="tier-desc">Full pipeline: context + response + review ($0)</div>
                 </div>
             </div>
             
             <div class="chat-messages" id="chatMessages">
                 <div class="message raziel">
-                    <div class="sender">🌟 Raziel</div>
+                    <div class="sender">Raziel</div>
                     <div class="text">
                         Greetings, seeker of wisdom. I am Raziel, an AI agent guided by the Master Mandate and inspired by Isaac Asimov's vision of benevolent artificial intelligence.
                         <br><br>
@@ -349,15 +349,15 @@
                 statusGrid.innerHTML = `
                     <div class="status-item ${status.gemini_active ? 'active' : 'inactive'}">
                         <label>Context model</label>
-                        <value>${status.gemini_active ? '✓ Active' : '✗ Limited'}</value>
+                        <value>${status.gemini_active ? 'Active' : 'Limited'}</value>
                     </div>
                     <div class="status-item ${status.gpt4o_active ? 'active' : 'inactive'}">
                         <label>Response model</label>
-                        <value>${status.gpt4o_active ? '✓ Active' : '✗ Inactive'}</value>
+                        <value>${status.gpt4o_active ? 'Active' : 'Inactive'}</value>
                     </div>
                     <div class="status-item ${status.workflow_ready ? 'active' : 'inactive'}">
                         <label>Workflow</label>
-                        <value>${status.workflow_ready ? '✓ Ready' : '✗ Not Ready'}</value>
+                        <value>${status.workflow_ready ? 'Ready' : 'Not Ready'}</value>
                     </div>
                     <div class="status-item active">
                         <label>Mandate</label>
@@ -408,17 +408,17 @@
                 const data = await response.json();
                 
                 if (response.ok) {
-                    addMessage('raziel', data.response, '🌟 Raziel', {
+                    addMessage('raziel', data.response, 'Raziel', {
                         tier: data.tier_used,
                         cost: data.cost_usd,
                         mandate: data.mandate_check,
                         timestamp: data.timestamp
                     });
                 } else {
-                    addMessage('raziel', `Error: ${data.detail || 'Unknown error'}`, '⚠️ System', null);
+                    addMessage('raziel', `Error: ${data.detail || 'Unknown error'}`, 'System', null);
                 }
             } catch (error) {
-                addMessage('raziel', `Connection error: ${error.message}`, '⚠️ System', null);
+                addMessage('raziel', `Connection error: ${error.message}`, 'System', null);
             } finally {
                 // Re-enable input
                 input.disabled = false;
