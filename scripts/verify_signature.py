@@ -40,14 +40,14 @@ def verify_report_signature(filename: str):
         print(f"Signature length: {len(signature)} characters")
         print("─" * 80)
         if is_valid:
-            print("✓ SIGNATURE VALID")
-            print("✓ Document authenticity CONFIRMED")
-            print("✓ Content integrity VERIFIED")
-            print("✓ Signed by: Raziel Relay LLM")
+            print("[OK] SIGNATURE VALID")
+            print("[OK] Document authenticity CONFIRMED")
+            print("[OK] Content integrity VERIFIED")
+            print("[OK] Signed by: Raziel Relay LLM")
         else:
-            print("✗ SIGNATURE INVALID")
-            print("✗ Document may have been tampered with")
-            print("✗ Or signature extraction failed")
+            print("[FAIL] SIGNATURE INVALID")
+            print("[FAIL] Document may have been tampered with")
+            print("[FAIL] Or signature extraction failed")
         print("═" * 80 + "\n")
         
         return is_valid
