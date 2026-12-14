@@ -21,6 +21,7 @@ from typing import Dict, List, Optional, Any, TypedDict
 from datetime import datetime
 import logging
 import os
+import re
 import time
 from functools import wraps
 from dotenv import load_dotenv
@@ -100,6 +101,36 @@ def retry_with_exponential_backoff(
     return decorator
 
 
+_APPROVAL_TOKENS = frozenset({
+    "APPROVED",
+    "APROVED",
+    "APPROVE",
+    "APROVE",
+    "APROBADO",
+    "APROVADO",
+    "APPROUVÉ",
+    "APPROUVE",
+    "APPROVATO",
+    "GENEHMIGT",
+    "OK",
+    "OKAY",
+})
+
+
+def is_review_approval(text: str) -> bool:
+    """Return True if *text* is a short approval-only reviewer reply.
+
+    Matching is case-insensitive and ignores surrounding punctuation and
+    Markdown formatting, covering common misspellings and translations.
+    Longer replies that include corrections return False.
+    """
+    if not text:
+        return False
+    cleaned = re.sub(r"[^\w\s]|_", " ", text).strip().upper()
+    cleaned = " ".join(cleaned.split())
+    return cleaned in _APPROVAL_TOKENS
+
+
 # Define the state for our LangGraph
 class RazielState(TypedDict):
     """
@@ -159,7 +190,7 @@ class RazielLogic:
         self.gemini = self.context_stage.llm
 
         # Stage 2 - response construction (formerly GPT-4o)
-        self.response_stage = build_stage_model("RESPONSE", temperature=0.8)
+        self.response_stage = build_stage_model("RESPONSE", temperature=0.3)
         self.gpt4o = self.response_stage.llm
 
         # Stage 3 - optional review (formerly Claude)
@@ -377,8 +408,8 @@ Do not repeat the answer. Do not comment on style."""
             enhancement = (response.content or "").strip()
             state["claude_enhancement"] = enhancement
 
-            # If the reviewer provided meaningful enhancement, append it
-            if enhancement and "APPROVED" not in enhancement:
+            # If the reviewer provided a real correction or addition, append it
+            if enhancement and not is_review_approval(enhancement):
                 state["final_response"] = f"{state['final_response']}\n\n{enhancement}"
                 logger.info(f"Review enhanced response: {enhancement[:80]}...")
             else:

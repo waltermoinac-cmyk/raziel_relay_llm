@@ -6,8 +6,9 @@ client (langchain_openai.ChatOpenAI with a custom base_url) covers all of them.
 
 Each pipeline stage is configured independently through environment variables:
 
-    <STAGE>_PROVIDER   groq | openrouter | ollama | gemini   (default: groq)
-    <STAGE>_MODEL      model id for that provider            (default per stage)
+    <STAGE>_PROVIDER     groq | openrouter | ollama | gemini   (default: groq)
+    <STAGE>_MODEL        model id for that provider            (default per stage)
+    <STAGE>_TEMPERATURE  sampling temperature in [0.0, 2.0]    (default per stage)
 
 Stages:
     CONTEXT   first pass: extracts context from the query    (was Gemini)
@@ -23,6 +24,7 @@ API keys:
 from __future__ import annotations
 
 import logging
+import math
 import os
 from dataclasses import dataclass
 from typing import Optional
@@ -88,9 +90,34 @@ class StageModel:
         return f"{self.provider}/{self.model}"
 
 
+def resolve_stage_temperature(stage: str, default: float) -> float:
+    """Return the sampling temperature for *stage* from ``<STAGE>_TEMPERATURE``.
+
+    Empty or unset values return *default*. Invalid or out-of-range values
+    (outside ``[0.0, 2.0]`` or non-finite) log a warning and fall back to *default*.
+    """
+    env_name = f"{stage.upper()}_TEMPERATURE"
+    raw = os.getenv(env_name)
+    if raw is None or not raw.strip():
+        return default
+
+    try:
+        value = float(raw.strip())
+    except ValueError:
+        logger.warning(f"Invalid {env_name}='{raw}'; using default {default}")
+        return default
+
+    if not math.isfinite(value) or not (0.0 <= value <= 2.0):
+        logger.warning(f"Out-of-range {env_name}='{raw}' (expected 0.0..2.0); using default {default}")
+        return default
+
+    return value
+
+
 def build_stage_model(stage: str, temperature: float = 0.7, max_tokens: Optional[int] = None) -> StageModel:
     """Build the chat model for one pipeline stage from environment variables."""
     stage = stage.upper()
+    temperature = resolve_stage_temperature(stage, temperature)
     provider = os.getenv(f"{stage}_PROVIDER", "groq").strip().lower()
     spec = PROVIDERS.get(provider)
     if spec is None:

@@ -139,9 +139,12 @@ errors and important omissions. It must reply in one of two ways:
 - exactly `APPROVED`, or
 - a brief correction (1 to 2 sentences) starting with `Note:`.
 
-If the reply is anything other than approval, the note is **appended** to
-`final_response` after a blank line. The answer is never rewritten, only
-extended. The review model is built with `max_tokens=150` to keep notes short.
+If the reply is anything other than a short approval (matched case-insensitively,
+ignoring punctuation and Markdown, across common misspellings and translations
+such as `APPROVED`, `APROVED`, `APROBADO`, `APROVADO`, `GENEHMIGT`, and `OK`),
+the note is **appended** to `final_response` after a blank line. The answer is
+never rewritten, only extended. The review model is built with `max_tokens=150`
+to keep notes short.
 
 The stage passes through unchanged (and records
 `"Claude unavailable - using base response"`) when review is disabled with
@@ -358,9 +361,15 @@ Each stage gets its own chat model from `build_stage_model(stage)` in
 ```env
 CONTEXT_PROVIDER=groq        # groq | openrouter | gemini | ollama
 CONTEXT_MODEL=               # optional override
+CONTEXT_TEMPERATURE=0.7      # optional override (0.0 to 2.0)
 RESPONSE_PROVIDER=groq
+RESPONSE_TEMPERATURE=0.3     # optional override (0.0 to 2.0)
 REVIEW_PROVIDER=groq
+REVIEW_TEMPERATURE=0.5       # optional override (0.0 to 2.0)
 ```
+
+Invalid or out-of-range temperature values log a warning and fall back to the
+stage default.
 
 All providers are reached through one `langchain_openai.ChatOpenAI` client with
 a different `base_url`, so no vendor SDK is needed. If the provider is unknown
