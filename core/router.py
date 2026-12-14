@@ -70,8 +70,23 @@ class IntelligentRouter:
         'estructura', 'datos', 'base de datos', 'sql', 'api',
         'backend', 'frontend', 'servidor', 'cliente',
         'estabilidad', 'transitorio', 'sistema', 'análisis',
-        'optimización', 'performance', 'eficiencia'
+        'optimización', 'performance', 'eficiencia',
+        # Power and mechanical engineering (Spanish, English, German)
+        'turbina', 'turbine', 'generador', 'generator', 'potencia',
+        'reactiva', 'reactive', 'factor de potencia', 'power factor',
+        'tensión', 'voltaje', 'voltage', 'spannung', 'frecuencia', 'frequency',
+        'frequenz', 'transformador', 'transformer', 'compresor', 'compressor',
+        'verdichter', 'combustión', 'combustion', 'termodinámica',
+        'thermodynamic', 'efficiency', 'wirkungsgrad', 'leistung',
+        # Japanese
+        'タービン', '発電', '出力', '電力', '電圧', '力率', '効率', '圧縮機',
+        # Chinese
+        '涡轮', '轮机', '发电', '功率', '电压', '电流', '效率', '变压器', '压气机'
     ]
+
+    # Japanese kana and CJK ideographs: these scripts do not separate words
+    # with spaces, so a whole sentence would otherwise count as one word.
+    CJK_CHARS = re.compile(r'[぀-ヿ一-鿿가-힯]')
     
     MYSTICAL_KEYWORDS = [
         'sefer', 'raziel', 'kabbalah', 'cábala', 'místico', 'mystical',
@@ -97,6 +112,14 @@ class IntelligentRouter:
         self.fallback_history = []
         logger.info("IntelligentRouter initialized")
     
+    def _word_count(self, text: str) -> int:
+        """Approximate word count; two CJK characters count as one word."""
+        cjk = len(self.CJK_CHARS.findall(text))
+        if not cjk:
+            return len(text.split())
+        latin = len(self.CJK_CHARS.sub(" ", text).split())
+        return latin + max(1, cjk // 2)
+
     def classify_query(self, text: str) -> Tuple[QueryComplexity, list]:
         """
         Clasificar la complejidad de una consulta
@@ -144,11 +167,11 @@ class IntelligentRouter:
             return QueryComplexity.MODERATE, keywords_found
         
         # 4. Si es saludo o consulta muy corta → SIMPLE
-        if simple_count > 0 or len(text.split()) <= 5:
+        if simple_count > 0 or self._word_count(text) <= 5:
             return QueryComplexity.SIMPLE, keywords_found
         
         # 5. Por defecto, si la consulta es larga pero sin keywords específicas → MODERATE
-        if len(text.split()) > 20:
+        if self._word_count(text) > 20:
             return QueryComplexity.MODERATE, keywords_found
         
         # 6. Fallback final → SIMPLE

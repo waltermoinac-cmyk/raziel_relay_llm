@@ -198,7 +198,15 @@ async def ask_raziel(query: QueryRequest):
     
     # PASO 1: Router analiza y decide qué modelos usar
     routing_decision = route_query(query.message, query.tier)
-    
+
+    # Premium means the full pipeline, as the web UI promises: the response
+    # model always writes the answer and the reviewer always checks it,
+    # whatever complexity the router assigned.
+    if query.tier == "premium":
+        routing_decision.use_gpt4o = True
+        routing_decision.use_claude = True
+        routing_decision.tier = "premium"
+
     logger.info(f"Routing decision: {routing_decision.complexity.value} - "
                 f"Gemini={routing_decision.use_gemini}, "
                 f"GPT4o={routing_decision.use_gpt4o}, "

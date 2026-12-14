@@ -32,6 +32,7 @@ from langgraph.checkpoint.memory import MemorySaver
 
 # Free, OpenAI-compatible providers (Groq / OpenRouter / Gemini free tier / Ollama)
 from adapters.free_llm import build_stage_model
+from core.language import detect_language
 
 # Load environment variables
 load_dotenv()
@@ -294,22 +295,28 @@ Be factual and neutral. Do not answer the question itself. Do not invent data.
             state["final_response"] = "No language model is available. Check the provider settings in .env."
             return state
         
+        language = detect_language(state['user_input'])
+
         try:
             # Stage 2: build the final answer
             construction_prompt = f"""You are Raziel, a professional technical assistant.
+Write your entire answer in {language}.
 
 User question: "{state['user_input']}"
 
-Preliminary analysis (may be incomplete; use it only if it is correct):
+Preliminary analysis (written in English for internal use; may be incomplete;
+use it only if it is correct):
 {state['sefer_context']}
 
 Write the answer following these rules:
-1. Answer in the same language as the user's question.
+1. Write the whole answer in {language}, even though the analysis above is in English.
 2. Be accurate, clear and direct. Start with the answer, then the explanation.
 3. Use technical terms correctly; include figures, units or steps when useful.
 4. If something is uncertain or depends on missing data, say so explicitly. Never invent facts.
 5. Match the length to the question: a short question gets a short answer.
 6. Professional, neutral tone. No metaphors, mysticism or filler.
+7. Write formulas in LaTeX: $...$ for inline math and $$...$$ on their own line for
+   displayed equations. Define every symbol and give its unit.
 """
             
             messages = [HumanMessage(content=construction_prompt)]
@@ -350,8 +357,9 @@ Write the answer following these rules:
         
         try:
             # Ask Claude to review and potentially enhance the response
+            language = detect_language(state['user_input'])
             enhancement_prompt = f"""You are a technical reviewer. Check the answer below for
-factual errors and important omissions.
+factual errors, wrong formulas, wrong units and important omissions.
 
 User question: "{state['user_input']}"
 
@@ -360,8 +368,8 @@ Answer to review:
 
 Reply in ONE of these two ways:
 1. If the answer is correct and complete, reply with exactly: APPROVED
-2. Otherwise, reply with a brief correction or addition (1-2 sentences), in the same
-   language as the user's question, starting with "Note:".
+2. Otherwise, reply with a brief correction or addition (1-2 sentences), written in
+   {language}, starting with "Note:". Write any formula in LaTeX between $...$.
 
 Do not repeat the answer. Do not comment on style."""
 
