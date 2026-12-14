@@ -106,7 +106,16 @@ The response stage builds the answer. Its prompt contains the user question and
 the preliminary analysis from stage 1, marked as "may be incomplete; use it only
 if it is correct". The rules in the prompt: answer in the user's language, start
 with the answer, be accurate, say so when uncertain, match the length to the
-question, and keep a neutral professional tone.
+question, keep a neutral professional tone, and write formulas in LaTeX
+(`$...$` inline, `$$...$$` displayed).
+
+The answer language is detected on the server by `detect_language()` in
+`core/language.py` (Unicode script ranges for Japanese, Chinese, Korean, Russian
+and Arabic; common function words for Spanish, English, German, Portuguese,
+French and Italian) and named explicitly in the response and review prompts,
+because the stage 1 analysis is in English and small models tend to follow it.
+When the detector is unsure it falls back to "the same language as the user's
+question".
 
 Model selection:
 
@@ -194,13 +203,18 @@ matches in three lists, then checks for code patterns:
 | Signal | Source |
 |---|---|
 | Simple keywords | `SIMPLE_KEYWORDS`: greetings, thanks, `help` |
-| Technical keywords | `TECHNICAL_KEYWORDS`: algorithm, code, SQL, API, system, analysis, etc. |
+| Technical keywords | `TECHNICAL_KEYWORDS`: software terms (algorithm, code, SQL, API, system, analysis) and power and mechanical engineering terms (turbine, generator, power factor, reactive, voltage, compressor, efficiency...) in Spanish, English, German, Japanese and Chinese |
 | Mystical keywords | `MYSTICAL_KEYWORDS`: `sefer`, `raziel`, `kabbalah`, `wisdom`, `meditation`, etc. |
 | Code patterns | `CODE_PATTERNS`: regexes for `def x`, `class x`, `import x`, `function x`, `const x =`, `let x =`, HTML tags, `{ key:` |
 
 Matching is a case-insensitive **substring** test, not a word match, so short
 keywords such as `hi` or `api` can match inside longer words. Keyword lists are
-mostly Spanish with some English.
+mostly Spanish and English, with engineering terms also in German, Japanese and
+Chinese.
+
+Word counts (rules 4 and 5) treat two Japanese, Chinese or Korean characters as
+one word, because those scripts do not separate words with spaces; otherwise a
+whole sentence would count as one word and always be `SIMPLE`.
 
 The first rule that matches wins, checked in this order:
 
@@ -238,11 +252,16 @@ Two things worth knowing:
 - `force_claude=True` turns the review stage on for every complexity; it exists
   for testing.
 
-The `tier` value ("free" or "premium") only affects the label and cost
-reporting in the API response. All providers are free, so `cost_usd` is always
-`0.0`.
+### Step 3: the Premium tier
 
-### Step 3: fallback (not wired in yet)
+The router decides which stages a query *needs*. The tier is applied afterwards
+in `/ask` (`core/server.py`): with `tier: "premium"` the server turns the
+response and review stages on for every query, so Premium always runs the full
+pipeline (context, response and review), as the web UI describes. With
+`tier: "free"` the router's decision is used as is. All providers are free, so
+`cost_usd` is always `0.0`.
+
+### Step 4: fallback (not wired in yet)
 
 `handle_fallback(decision, failed_model, error)` returns an adjusted decision
 when a stage fails: a failed review is disabled, a failed context stage leaves
