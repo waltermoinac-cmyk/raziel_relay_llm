@@ -205,9 +205,9 @@ async def ask_raziel(query: QueryRequest):
         routing_decision.tier = "premium"
 
     logger.info(f"Routing decision: {routing_decision.complexity.value} - "
-                f"Gemini={routing_decision.use_context}, "
-                f"GPT4o={routing_decision.use_response}, "
-                f"Claude={routing_decision.use_review}")
+                f"Context={routing_decision.use_context}, "
+                f"Response={routing_decision.use_response}, "
+                f"Review={routing_decision.use_review}")
     
     # PASO 2: Process query through Raziel's logic con configuración del router
     try:
