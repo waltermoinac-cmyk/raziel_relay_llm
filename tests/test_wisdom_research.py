@@ -11,7 +11,7 @@ The Master Mandate: "Knowledge without verification is mere belief."
 ═══════════════════════════════════════════════════════════════════════════════
 """
 
-from wisdom_research import WisdomResearch
+from research.wisdom_research import WisdomResearch
 from datetime import datetime
 
 
