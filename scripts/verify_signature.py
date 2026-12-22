@@ -2,7 +2,7 @@
 Verify RSA-4096 Signature of Report
 """
 
-from security import RazielSecurity
+from core.security import RazielSecurity
 
 def verify_report_signature(filename: str):
     """Verify signature of a signed report"""

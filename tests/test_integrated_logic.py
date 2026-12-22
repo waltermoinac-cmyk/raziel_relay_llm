@@ -26,7 +26,7 @@ print()
 # PASO 1: Importar RazielLogic
 print("[PASO 1] Importando RazielLogic...")
 try:
-    from logic import RazielLogic
+    from core.logic import RazielLogic
     print("[OK] RazielLogic importado correctamente")
     print()
 except ImportError as e:
