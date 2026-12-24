@@ -1,0 +1,2 @@
+# Known-good versions for indirect dependencies
+bibtexparser >= 1.4.4, < 2
