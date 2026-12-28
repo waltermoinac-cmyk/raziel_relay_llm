@@ -54,9 +54,6 @@ python -m pytest tests/test_api_access.py tests/test_static_ui.py -q
 Other test scripts are still being migrated to pytest. Run those scripts
 individually as needed.
 
-Some test scripts still use old import paths from before the folder
-reorganization and fail to import; fixing that is one of the open issues.
-
 If you fix a bug, add a test that would have caught it when possible.
 
 ## Pull requests

@@ -14,6 +14,19 @@ You should get a first response within 7 days. Once the issue is confirmed, a fi
 
 ## Scope and known limitations
 
-The server is intended for local development. It currently has no authentication, no rate limiting and CORS allows any origin (see issue #9). Reports about these known limitations are welcome but are already tracked.
+The server is intended for local development. API-key authentication and
+per-key rate limiting are available but disabled unless `RAZIEL_API_KEYS`
+is configured. The default limit is 60 requests per rolling minute per key
+(shared by `/ask` and `/status`); configure it with
+`RAZIEL_RATE_LIMIT_PER_MINUTE`. The health endpoint and web shell remain public.
+
+Same-origin browser requests work by default; other origins must be
+explicitly allowed in `RAZIEL_CORS_ORIGINS`. CORS is not authentication.
+The in-memory rate limiter is per process and resets on restart, so it does
+not provide distributed denial-of-service protection.
+
+Use HTTPS, network restrictions, reverse-proxy limits and a production
+security review before exposing the server publicly. See the
+[Security note in the README](README.md#security-note) for configuration details.
 
 Never commit API keys, the `.env` file or the `keys/` folder. If you find exposed credentials in this repository, report them privately as described above.
