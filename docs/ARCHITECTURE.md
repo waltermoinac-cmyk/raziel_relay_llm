@@ -143,8 +143,8 @@ If the reply is anything other than a short approval (matched case-insensitively
 ignoring punctuation and Markdown, across common misspellings and translations
 such as `APPROVED`, `APROVED`, `APROBADO`, `APROVADO`, `GENEHMIGT`, and `OK`),
 the note is **appended** to `final_response` after a blank line. The answer is
-never rewritten, only extended. The review model is built with `max_tokens=150`
-to keep notes short.
+never rewritten, only extended. The review model is built with `max_tokens=1024`
+so reasoning models have room to think; the prompt keeps notes short.
 
 The stage passes through unchanged (and records
 `"Claude unavailable - using base response"`) when review is disabled with

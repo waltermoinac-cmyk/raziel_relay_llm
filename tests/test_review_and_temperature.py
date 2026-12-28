@@ -142,3 +142,14 @@ def test_raziel_logic_stage_temperatures_default_and_env(monkeypatch):
     captured["RESPONSE"] = logic_custom.response_stage.llm.kwargs["temperature"]
     captured["REVIEW"] = logic_custom.review_stage.llm.kwargs["temperature"]
     assert captured == {"CONTEXT": 0.4, "RESPONSE": 0.1, "REVIEW": 0.2}
+
+
+def test_empty_review_is_logged_as_not_reviewed(caplog):
+    """An empty reply (e.g. token budget spent on reasoning) is not an approval."""
+    logic = _make_logic_with_fake_review("")
+    state = {"user_input": "question", "final_response": "answer", "claude_enhancement": ""}
+    with caplog.at_level("INFO", logger="core.logic"):
+        result = logic._enhance_with_claude(state)
+    assert result["final_response"] == "answer"
+    assert "was not reviewed" in caplog.text
+    assert "approved" not in caplog.text
