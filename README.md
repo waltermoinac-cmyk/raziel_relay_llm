@@ -113,6 +113,7 @@ through `--env-file` like the provider settings.
 | `GET` | `/` | Web UI |
 | `POST` | `/ask` | Send a query |
 | `GET` | `/status` | Pipeline and provider status |
+| `GET` | `/public-key` | RSA public key (PEM) to verify signatures |
 | `GET` | `/health` | Health check |
 
 ```bash
@@ -123,6 +124,33 @@ curl -X POST http://localhost:8000/ask \
 
 The response includes `response`, `timestamp` and `signature`, plus
 internal fields that are being renamed.
+
+### Verify a response
+
+`signature` is the full Base64 RSA signature (PSS, SHA-256) of the exact UTF-8
+text in `response`. Check it with the key from `/public-key`:
+
+```python
+import base64
+import httpx
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding
+
+base = "http://localhost:8000"
+answer = httpx.post(f"{base}/ask", json={"message": "What is 2 + 2?"}, timeout=120).json()
+key = serialization.load_pem_public_key(httpx.get(f"{base}/public-key").content)
+
+# Raises InvalidSignature if the text was changed
+key.verify(
+    base64.b64decode(answer["signature"]),
+    answer["response"].encode("utf-8"),
+    padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=padding.PSS.MAX_LENGTH),
+    hashes.SHA256(),
+)
+```
+
+Keep a copy of the public key you trust: a key downloaded together with the
+answer only shows that both came from the same server.
 
 ## Project layout
 
