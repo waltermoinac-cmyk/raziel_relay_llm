@@ -61,9 +61,9 @@ DEFAULT_MODELS: dict[str, dict[str, str]] = {
         "REVIEW": "meta-llama/llama-3.3-70b-instruct:free",
     },
     "gemini": {
-        "CONTEXT": "gemini-2.0-flash",
-        "RESPONSE": "gemini-2.0-flash",
-        "REVIEW": "gemini-2.0-flash",
+        "CONTEXT": "gemini-3.5-flash-lite",
+        "RESPONSE": "gemini-3.8-flash",
+        "REVIEW": "gemini-3.8-flash",
     },
     "ollama": {
         "CONTEXT": "llama3.2",
