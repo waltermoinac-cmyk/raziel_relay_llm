@@ -139,12 +139,15 @@ errors and important omissions. It must reply in one of two ways:
 - exactly `APPROVED`, or
 - a brief correction (1 to 2 sentences) starting with `Note:`.
 
-If the reply is anything other than a short approval (matched case-insensitively,
+If the reply is anything other than an approval (matched case-insensitively,
 ignoring punctuation and Markdown, across common misspellings and translations
 such as `APPROVED`, `APROVED`, `APROBADO`, `APROVADO`, `GENEHMIGT`, and `OK`),
 the note is **appended** to `final_response` after a blank line. The answer is
 never rewritten, only extended. The review model is built with `max_tokens=150`
-to keep notes short.
+to keep notes short. Complete leading `<think>...</think>` blocks are ignored
+when identifying approvals; a small allowlist accepts suffixes such as
+`looks good` and `no issues found`. Replies with substantive corrections are
+still appended.
 
 The stage passes through unchanged (and records
 `"Claude unavailable - using base response"`) when review is disabled with

@@ -117,18 +117,26 @@ _APPROVAL_TOKENS = frozenset({
 })
 
 
-def is_review_approval(text: str) -> bool:
-    """Return True if *text* is a short approval-only reviewer reply.
+_APPROVAL_SUFFIXES = frozenset({"LOOKS GOOD", "NO ISSUES FOUND"})
 
-    Matching is case-insensitive and ignores surrounding punctuation and
-    Markdown formatting, covering common misspellings and translations.
-    Longer replies that include corrections return False.
+
+def is_review_approval(text: str) -> bool:
+    """Return True for approval-only replies, including common longer forms.
+
+    Ignore complete leading reasoning blocks before matching. An explicit
+    allowlist ensures replies with actual corrections are never discarded.
     """
     if not text:
         return False
+    text = re.sub(
+        r"^(?:\s*<think>.*?</think>)+", "", text, flags=re.DOTALL | re.IGNORECASE
+    )
     cleaned = re.sub(r"[^\w\s]|_", " ", text).strip().upper()
     cleaned = " ".join(cleaned.split())
-    return cleaned in _APPROVAL_TOKENS
+    token, _, suffix = cleaned.partition(" ")
+    return token in _APPROVAL_TOKENS and (
+        not suffix or suffix in _APPROVAL_SUFFIXES
+    )
 
 
 # Define the state for our LangGraph

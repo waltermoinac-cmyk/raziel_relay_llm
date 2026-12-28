@@ -28,6 +28,10 @@ from core.logic import RazielLogic, is_review_approval
     "OK",
     "ok",
     "Ok.",
+    "Approved, looks good.",
+    "APPROVED - no issues found.",
+    "<think>Checked the calculation.\nNo correction needed.</think>\nAPPROVED",
+    "<think>First pass</think>\n<think>Second pass</think>\nOK",
 ])
 def test_is_review_approval_accepts_short_approvals(reply):
     assert is_review_approval(reply) is True
@@ -41,6 +45,10 @@ def test_is_review_approval_accepts_short_approvals(reply):
     "APPROVED. Note: missing units on Q (var).",
     "OK, except the reactive-power sign is inverted.",
     "Not approved: incomplete derivation.",
+    "Approved, looks good. Note: fix the units.",
+    "<think>Reasoning</think>\nNote: correct the sign.",
+    "<think>Incomplete reasoning\nAPPROVED",
+    "APPROVED <think>Note: correct the sign.</think>",
 ])
 def test_is_review_approval_rejects_empty_and_corrections(reply):
     assert is_review_approval(reply) is False
@@ -64,6 +72,9 @@ def _make_logic_with_fake_review(reply_text: str) -> RazielLogic:
     "GENEHMIGT",
     "OK",
     "**Approved.**",
+    "Approved, looks good.",
+    "APPROVED - no issues found.",
+    "<think>Checked the answer.</think>\nAPPROVED",
 ])
 def test_enhance_with_claude_does_not_append_approvals(reply):
     logic = _make_logic_with_fake_review(reply)
@@ -80,6 +91,7 @@ def test_enhance_with_claude_does_not_append_approvals(reply):
 @pytest.mark.parametrize("reply", [
     "Note: Define Q in var and specify the sign convention.",
     "APPROVED. Note: missing unit (var) for reactive power.",
+    "<think>Reasoning</think>\nNote: correct the sign.",
 ])
 def test_enhance_with_claude_appends_real_corrections(reply):
     logic = _make_logic_with_fake_review(reply)
