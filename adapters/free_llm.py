@@ -51,9 +51,9 @@ PROVIDERS: dict[str, ProviderSpec] = {
 
 DEFAULT_MODELS: dict[str, dict[str, str]] = {
     "groq": {
-        "CONTEXT": "llama-3.1-8b-instant",
-        "RESPONSE": "llama-3.3-70b-versatile",
-        "REVIEW": "llama-3.3-70b-versatile",
+        "CONTEXT": "openai/gpt-oss-20b",
+        "RESPONSE": "openai/gpt-oss-120b",
+        "REVIEW": "openai/gpt-oss-120b",
     },
     "openrouter": {
         "CONTEXT": "meta-llama/llama-3.3-70b-instruct:free",
