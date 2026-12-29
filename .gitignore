@@ -24,3 +24,7 @@ keys/
 .DS_Store
 Thumbs.db
 !.env.example
+
+# Anonymous answer log (never commit it)
+data/
+*.db

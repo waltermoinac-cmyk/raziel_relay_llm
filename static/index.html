@@ -96,6 +96,7 @@
         }
         
         .chat-messages {
+            position: relative; /* keeps hidden KaTeX elements inside the scroll area */
             height: 400px;
             overflow-y: auto;
             margin-bottom: 20px;
@@ -173,6 +174,24 @@
             border-top: 1px solid rgba(255, 255, 255, 0.1);
         }
         
+        .message .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .message .actions button {
+            padding: 6px 12px;
+            font-size: 0.8em;
+        }
+
+        .privacy-notice {
+            margin-top: 8px;
+            font-size: 0.8em;
+            color: #a0a0c0;
+        }
+
         .input-area {
             display: flex;
             gap: 10px;
@@ -289,6 +308,49 @@
             content: '...';
             animation: pulse 1.5s infinite;
         }
+
+        /* "Save as PDF" prints only the chosen answer, dark on white. */
+        .print-question { display: none; }
+
+        @page { margin: 2cm; }
+
+        @media print {
+            body.printing { background: #fff; padding: 0; }
+            body.printing .container { max-width: none; }
+            body.printing .container > :not(.chat-interface),
+            body.printing .chat-interface > :not(.chat-messages),
+            body.printing .message:not(.print-target),
+            body.printing .print-target .metadata,
+            body.printing .print-target .actions { display: none; }
+            body.printing .chat-interface,
+            body.printing .chat-messages,
+            body.printing .print-target {
+                height: auto;
+                max-width: none;
+                margin: 0;
+                padding: 0;
+                overflow: visible;
+                background: none;
+                border: none;
+            }
+            body.printing .print-target,
+            body.printing .print-target * { color: #000 !important; }
+            body.printing .print-target .text.rich ol,
+            body.printing .print-target .text.rich ul { margin-left: 3em; }
+            body.printing .print-question {
+                display: block;
+                white-space: pre-wrap;
+                font-weight: bold;
+                margin-bottom: 1em;
+            }
+            body.printing .print-target pre {
+                white-space: pre-wrap;
+                overflow-wrap: anywhere;
+                border: 1px solid #999;
+            }
+            body.printing .print-target .text.rich th,
+            body.printing .print-target .text.rich td { border-color: #999; }
+        }
     </style>
     <!-- Markdown and formula rendering for model answers. Pinned versions with
          integrity hashes; if they fail to load, answers are shown as plain text. -->
@@ -305,7 +367,7 @@
     <div class="container">
         <div class="header">
             <h1>RAZIEL RELAY LLM</h1>
-            <div class="subtitle">"An AI Agent Guided by the Master Mandate and Asimov's Vision"</div>
+            <div class="subtitle">"An AI Agent Guided by the Master Mandate and Walter Moina's Vision"</div>
         </div>
         
         <div class="status-panel">
@@ -334,7 +396,7 @@
                 <div class="message raziel">
                     <div class="sender">Raziel</div>
                     <div class="text">
-                        Greetings, seeker of wisdom. I am Raziel, an AI agent guided by the Master Mandate and inspired by Isaac Asimov's vision of benevolent artificial intelligence.
+                        Greetings, seeker of wisdom. I am Raziel, an AI agent guided by the Master Mandate and inspired by Walter Moina's vision of benevolent artificial intelligence.
                         <br><br>
                         <strong>Current Status:</strong> I am operational but in beta. I run entirely on free language models (Groq, OpenRouter or a local Ollama). I am honest about my limitations and transparent about my capabilities.
                         <br><br>
@@ -349,16 +411,17 @@
             <input id="apiKey" type="password" autocomplete="off" spellcheck="false">
             <button type="button" onclick="loadStatus()">Refresh status</button>
             <div class="input-area">
-                <textarea id="userInput" placeholder="Ask Raziel anything... (Press Ctrl+Enter to send)"></textarea>
+                <textarea id="userInput" maxlength="2000" placeholder="Ask Raziel anything... (Press Ctrl+Enter to send)"></textarea>
                 <button onclick="sendMessage()" id="sendButton">Send</button>
             </div>
+            <p id="privacyNotice" class="privacy-notice" hidden></p>
         </div>
         
         <div class="mandate-footer">
             <strong>Master Mandate:</strong> "Serve humanity's genuine needs. Protect knowledge and promote understanding. 
             Act with transparency and explainability. Ensure security without sacrificing accessibility."
             <br><br>
-            <em>"I, Robot; you, human. Together, we build the future."</em> - Inspired by Isaac Asimov
+            <em>"I, Robot; you, human. Together, we build the future."</em> - Inspired by Walter Moina
         </div>
     </div>
     
@@ -367,8 +430,25 @@
         
         // Load system status on page load
         window.onload = async function() {
+            loadPrivacyNotice();
             await loadStatus();
         };
+
+        // Show the storage notice when the server keeps an anonymous answer log.
+        async function loadPrivacyNotice() {
+            try {
+                const response = await fetch('/privacy');
+                if (!response.ok) return;
+                const info = await response.json();
+                const notice = document.getElementById('privacyNotice');
+                if (info.saves_answers && info.notice) {
+                    notice.textContent = info.notice;
+                    notice.hidden = false;
+                }
+            } catch (error) {
+                console.error('Failed to load privacy notice:', error);
+            }
+        }
         
         // Ctrl+Enter to send
         document.getElementById('userInput').addEventListener('keydown', function(e) {
@@ -382,16 +462,30 @@
             return key ? { 'X-API-Key': key } : {};
         }
 
-        function rateLimitMessage(response) {
+        function waitText(seconds) {
+            if (seconds >= 7200) return Math.ceil(seconds / 3600) + ' hours.';
+            if (seconds >= 120) return Math.ceil(seconds / 60) + ' minutes.';
+            return seconds + (seconds === 1 ? ' second.' : ' seconds.');
+        }
+
+        function rateLimitMessage(response, prefix = 'Rate limit exceeded.') {
             const retryAfter = response.headers.get('Retry-After');
             if (retryAfter !== null && /^\d+$/.test(retryAfter)) {
                 const seconds = Number(retryAfter);
                 if (Number.isSafeInteger(seconds)) {
-                    return 'Rate limit exceeded. Try again in ' + seconds
-                        + (seconds === 1 ? ' second.' : ' seconds.');
+                    return prefix + ' Try again in ' + waitText(seconds);
                 }
             }
-            return 'Rate limit exceeded. Try again later.';
+            return prefix + ' Try again later.';
+        }
+
+        function errorDetail(data) {
+            const detail = data && data.detail;
+            if (Array.isArray(detail)) {
+                // Validation errors, for example a message that is too long.
+                return detail.map(item => item && item.msg ? item.msg : String(item)).join('; ');
+            }
+            return detail || 'Unknown error';
         }
 
         async function loadStatus() {
@@ -474,16 +568,21 @@
                     addMessage('raziel', rateLimitMessage(response), 'System', null);
                     return;
                 }
+                if (response.status === 503) {
+                    addMessage('raziel', rateLimitMessage(response, 'The server is busy.'), 'System', null);
+                    return;
+                }
                 const data = await response.json();
                 
                 if (response.ok) {
                     addMessage('raziel', data.response, 'Raziel', {
                         tier: data.tier_used,
                         mandate: data.mandate_check,
-                        timestamp: data.timestamp
+                        timestamp: data.timestamp,
+                        question: message
                     });
                 } else {
-                    addMessage('raziel', `Error: ${data.detail || 'Unknown error'}`, 'System', null);
+                    addMessage('raziel', 'Error: ' + errorDetail(data), 'System', null);
                 }
             } catch (error) {
                 addMessage('raziel', `Connection error: ${error.message}`, 'System', null);
@@ -535,6 +634,64 @@
             }
         }
 
+        // Name for saved files, such as raziel-2026-01-31-154500.
+        function exportName(timestamp) {
+            const digits = String(timestamp || '').match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})/);
+            return digits ? `raziel-${digits[1]}-${digits[2]}${digits[3]}${digits[4]}` : 'raziel-answer';
+        }
+
+        // The question as a quote, then the answer exactly as the model wrote it.
+        function exportMarkdown(question, answer) {
+            const quote = question.split(/\r?\n/).map(line => ('> ' + line).trimEnd()).join('\n');
+            return quote + '\n\n' + answer.trimEnd() + '\n';
+        }
+
+        function saveMarkdown(question, answer, timestamp) {
+            const blob = new Blob([exportMarkdown(question, answer)], { type: 'text/markdown;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = exportName(timestamp) + '.md';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        // Opens the browser print dialog, where the user picks "Save as PDF".
+        function printAnswer(messageEl, timestamp) {
+            const title = document.title;
+            window.addEventListener('afterprint', () => {
+                document.body.classList.remove('printing');
+                messageEl.classList.remove('print-target');
+                document.title = title;
+            }, { once: true });
+            document.title = exportName(timestamp);
+            messageEl.classList.add('print-target');
+            document.body.classList.add('printing');
+            window.print();
+        }
+
+        function addSaveButtons(messageEl, answer, metadata) {
+            const questionEl = document.createElement('div');
+            questionEl.className = 'print-question';
+            questionEl.textContent = metadata.question;
+            messageEl.insertBefore(questionEl, messageEl.firstChild);
+
+            const actions = document.createElement('div');
+            actions.className = 'actions';
+            const addButton = (label, action) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.textContent = label;
+                button.addEventListener('click', action);
+                actions.appendChild(button);
+            };
+            addButton('Save as Markdown', () => saveMarkdown(metadata.question, answer, metadata.timestamp));
+            addButton('Save as PDF', () => printAnswer(messageEl, metadata.timestamp));
+            messageEl.appendChild(actions);
+        }
+
         function addMessage(type, text, sender, metadata = null) {
             const messagesDiv = document.getElementById('chatMessages');
             const messageEl = document.createElement('div');
@@ -559,6 +716,7 @@
                 details.className = 'metadata';
                 details.textContent = 'Tier: ' + metadata.tier + ' | Mandate: ' + metadata.mandate;
                 messageEl.appendChild(details);
+                addSaveButtons(messageEl, text, metadata);
             }
 
             messagesDiv.appendChild(messageEl);

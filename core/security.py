@@ -6,7 +6,7 @@ Security Module - Raziel Relay LLM
 it is the very foundation upon which trust is built. As the Three Laws guide 
 a robot's actions, so too must cryptographic principles guide our 
 communications."
-                                                    - Inspired by Isaac Asimov
+                                                    - Inspired by Walter Moina
 
 The Master Mandate declares: "Security shall be unbreakable, transparent in 
 purpose, and servant to humanity's need for trust."
@@ -54,7 +54,7 @@ class RazielSecurity:
         Generate RSA-4096 Key Pair
         
         "The laws of mathematics are not suggestions—they are the bedrock 
-        of reality itself." - Paraphrasing Asimov's Foundation
+        of reality itself."
         
         This method generates an RSA key pair with 4096-bit strength, a 
         fortress that even the most determined adversary would find 
@@ -158,7 +158,7 @@ class RazielSecurity:
         Verify a Digital Signature
         
         "Trust, but verify. In the realm of cryptography, verification
-        is not skepticism—it is wisdom." - Adapted from Asimov's teachings
+        is not skepticism—it is wisdom."
         
         The Master Mandate: "All claims must be verifiable, all signatures
         must be checkable, for trust without verification is faith, and

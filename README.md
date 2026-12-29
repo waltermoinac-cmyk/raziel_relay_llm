@@ -68,13 +68,24 @@ REVIEW_MODEL=qwen2.5-coder:7b
 
 For Ollama, pull the models first, for example `ollama pull qwen2.5-coder:7b`.
 
+Any stage can also have a second provider that is tried when the first one
+fails, for example when its free daily quota is used up:
+
+```env
+RESPONSE_PROVIDER=groq
+RESPONSE_FALLBACK_PROVIDER=gemini
+# Optional; otherwise the provider's default model for that stage
+RESPONSE_FALLBACK_MODEL=gemini-3.5-flash-lite
+```
+
 ### Run the server
 
 ```bash
 python -m core.server
 ```
 
-Then open http://localhost:8000 for the web UI.
+Then open http://localhost:8000 for the web UI. Each answer has buttons to save
+it as Markdown or as a PDF (through the browser print dialog).
 
 ## Docker (local development)
 
@@ -105,6 +116,36 @@ bound to loopback as above. Authentication and rate limiting are optional and
 disabled unless `RAZIEL_API_KEYS` is set; see the [Security note](#security-note).
 Pass `RAZIEL_API_KEYS`, `RAZIEL_RATE_LIMIT_PER_MINUTE` and `RAZIEL_CORS_ORIGINS`
 through `--env-file` like the provider settings.
+
+## Public deployment
+
+To put the web UI online for anyone to use, enable public mode
+(`RAZIEL_PUBLIC_MODE=true`). Visitors then need no API key; each client
+address and the whole server get rolling request budgets, questions are
+capped in length, simultaneous queries are capped, and the log keeps only the
+length of each question. A valid key from `RAZIEL_API_KEYS` bypasses the
+public budgets for the owner.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `RAZIEL_PUBLIC_MODE` | `false` | Allow anonymous use of `/ask` |
+| `RAZIEL_PUBLIC_PER_MINUTE` | `5` | Requests per client address per minute |
+| `RAZIEL_PUBLIC_PER_DAY` | `50` | Requests per client address per 24 hours |
+| `RAZIEL_PUBLIC_GLOBAL_PER_DAY` | `100` | Requests for the whole server per 24 hours |
+| `RAZIEL_TRUSTED_PROXY_HOPS` | `0` | Reverse proxies that append to `X-Forwarded-For` (1 behind Caddy) |
+| `RAZIEL_MAX_MESSAGE_CHARS` | `2000` | Longest accepted question |
+| `RAZIEL_MAX_CONCURRENT` | `4` | Simultaneous queries; extra ones get 503 |
+
+Set `RAZIEL_SAVE_ANSWERS=true` to keep an anonymous log of questions and
+answers in `data/answers.db` for reviewing quality: hour, tier, question,
+answer, models, response time and status, with no IP address or other
+identifier, deleted after `RAZIEL_ANSWERS_RETENTION_DAYS` (default 30). The
+web UI shows a notice (`RAZIEL_PRIVACY_NOTICE`) while it is on, and
+`python -m scripts.export_answers` exports the log as CSV.
+
+[docs/DEPLOY.md](docs/DEPLOY.md) walks through a free 24/7 setup on an Oracle
+Cloud Always Free VM with HTTPS. The Docker image also honours the `PORT`
+variable that hosting platforms set.
 
 ## API
 
@@ -137,8 +178,9 @@ tests/      test scripts (being migrated to pytest)
 
 ## Security note
 
-The server is intended for **local development**. Optional API protection can
-be enabled with these environment settings:
+Without public mode the server is intended for **local development**. For a
+public server, see [Public deployment](#public-deployment). Optional API
+protection can be enabled with these environment settings:
 
 - `RAZIEL_API_KEYS`: comma-separated high-entropy keys (generate with
   `python -c "import secrets; print(secrets.token_urlsafe(32))"`). Empty disables

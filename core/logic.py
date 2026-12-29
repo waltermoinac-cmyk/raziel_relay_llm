@@ -2,9 +2,9 @@
 Logic Module - Raziel Relay LLM (LangGraph Integration)
 ═══════════════════════════════════════════════════════════════════════════════
 
-"Logic is the beginning of wisdom, not the end." - Spock (but Asimov would agree)
+"Logic is the beginning of wisdom, not the end." - Spock
 
-In the vast expanse of Asimov's universe, the positronic brain operates on
+In classic robot fiction, the positronic brain operates on
 pure logic—yet it is logic tempered with the Three Laws, logic that serves
 humanity. This module embodies that principle.
 
@@ -29,7 +29,6 @@ from dotenv import load_dotenv
 # LangChain and LangGraph imports
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
 from langgraph.graph import StateGraph, END
-from langgraph.checkpoint.memory import MemorySaver
 
 # Free, OpenAI-compatible providers (Groq / OpenRouter / Gemini free tier / Ollama)
 from adapters.free_llm import build_stage_model
@@ -38,7 +37,7 @@ from core.language import detect_language
 # Load environment variables
 load_dotenv()
 
-# Configure logging with Asimovian clarity
+# Configure logging with clarity
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s [RAZIEL-LOGIC] %(levelname)s: %(message)s'
@@ -56,7 +55,7 @@ def retry_with_exponential_backoff(
     Retry decorator with exponential backoff
     
     "Persistence in the face of failure is the mark of robust systems."
-    - Inspired by Asimov's positronic brain error correction
+    - Walter Moina
     
     The Master Mandate: "Resilience without waste. Try again, but know when to stop."
     
@@ -120,6 +119,17 @@ _APPROVAL_TOKENS = frozenset({
 _APPROVAL_SUFFIXES = frozenset({"LOOKS GOOD", "NO ISSUES FOUND"})
 
 
+def _model_name(response, fallback: str = "unknown") -> str:
+    """Name of the model that actually answered (it may be a fallback)."""
+    metadata = getattr(response, "response_metadata", None) or {}
+    return metadata.get("model_name") or metadata.get("model") or fallback
+
+
+def _configured_model(logic, stage_attr: str) -> str:
+    stage = getattr(logic, stage_attr, None)
+    return getattr(stage, "model", None) or "unknown"
+
+
 def is_review_approval(text: str) -> bool:
     """Return True for approval-only replies, including common longer forms.
 
@@ -155,6 +165,13 @@ class RazielState(TypedDict):
     claude_enhancement: str
     timestamp: str
     mandate_check: str
+    # Per-request router flags. They live in the state, not on the shared
+    # RazielLogic instance, so concurrent requests cannot affect each other.
+    skip_context: bool
+    skip_response: bool
+    skip_review: bool
+    # "stage: model" for every stage that produced output in this request.
+    models_used: List[str]
 
 
 class RazielLogic:
@@ -212,14 +229,12 @@ class RazielLogic:
         else:
             logger.info("Review stage disabled by configuration")
 
-        # Per-request skip flags set by the router (see process())
-        self._skip_context = False
-        self._skip_response = False
-        
         # Initialize the LangGraph workflow
         # "Like neural pathways in a positronic brain, the graph defines thought."
         self.workflow = self._build_workflow()
-        self.app = self.workflow.compile(checkpointer=MemorySaver())
+        # No checkpointer: each request is independent. A checkpointer with a
+        # fixed thread id kept every request's state in memory forever.
+        self.app = self.workflow.compile()
         
         logger.info("RazielLogic initialized. The Master Mandate is active.")
     
@@ -277,7 +292,7 @@ class RazielLogic:
         """
         logger.info("Extracting Sefer Raziel context with Gemini...")
         
-        if self.gemini is None or self._skip_context:
+        if self.gemini is None or state.get("skip_context"):
             state["sefer_context"] = "Context stage skipped or unavailable"
             return state
         
@@ -298,6 +313,8 @@ Be factual and neutral. Do not answer the question itself. Do not invent data.
             
             messages = [HumanMessage(content=context_prompt)]
             response = self.gemini.invoke(messages)
+            state.setdefault("models_used", []).append(
+                "context: " + _model_name(response, _configured_model(self, "context_stage")))
             
             state["sefer_context"] = response.content
             logger.info(f"Context extracted: {response.content[:100]}...")
@@ -329,7 +346,7 @@ Be factual and neutral. Do not answer the question itself. Do not invent data.
         
         # If the router skipped this stage (simple query) or it is unavailable,
         # answer with the lighter context model instead.
-        llm = self.gpt4o if (self.gpt4o is not None and not self._skip_response) else self.gemini
+        llm = self.gpt4o if (self.gpt4o is not None and not state.get("skip_response")) else self.gemini
         if llm is None:
             state["final_response"] = "No language model is available. Check the provider settings in .env."
             return state
@@ -360,6 +377,9 @@ Write the answer following these rules:
             
             messages = [HumanMessage(content=construction_prompt)]
             response = llm.invoke(messages)
+            stage = "response_stage" if llm is self.gpt4o else "context_stage"
+            state.setdefault("models_used", []).append(
+                "response: " + _model_name(response, _configured_model(self, stage)))
             
             state["final_response"] = response.content
             logger.info(f"Response constructed: {response.content[:100]}...")
@@ -387,7 +407,7 @@ Write the answer following these rules:
             RazielState: Updated state with Claude's enhancement (or unchanged)
         """
         # If Claude is not available, pass through unchanged
-        if not self.claude_available or not self.review_stage:
+        if state.get("skip_review") or not self.claude_available or not self.review_stage:
             state["claude_enhancement"] = "Claude unavailable - using base response"
             logger.info("Claude enhancement skipped (unavailable)")
             return state
@@ -413,6 +433,8 @@ Reply in ONE of these two ways:
 Do not repeat the answer. Do not comment on style."""
 
             response = self.review_stage.llm.invoke([HumanMessage(content=enhancement_prompt)])
+            state.setdefault("models_used", []).append(
+                "review: " + _model_name(response, _configured_model(self, "review_stage")))
             enhancement = (response.content or "").strip()
             state["claude_enhancement"] = enhancement
 
@@ -492,26 +514,23 @@ Do not repeat the answer. Do not comment on style."""
             "final_response": "",
             "claude_enhancement": "",
             "timestamp": datetime.now().isoformat(),
-            "mandate_check": "PENDING"
+            "mandate_check": "PENDING",
+            "skip_context": skip_context,
+            "skip_response": skip_response,
+            "skip_review": skip_review,
+            "models_used": [],
         }
-        
-        # Apply router skip flags temporarily
-        original_claude_available = self.claude_available
-        if skip_review:
-            self.claude_available = False
-        self._skip_context = skip_context
-        self._skip_response = skip_response
-        
+
         try:
             # Run through the workflow
             # "Like electricity through positronic pathways, thought flows through the graph."
-            config = {"configurable": {"thread_id": "raziel_main"}}
-            final_state = self.app.invoke(initial_state, config)
+            final_state = self.app.invoke(initial_state)
             
             return {
                 "response": final_state["final_response"],
                 "sefer_context": final_state["sefer_context"],
                 "claude_enhancement": final_state["claude_enhancement"],
+                "models_used": list(final_state.get("models_used") or []),
                 "mandate_check": final_state["mandate_check"],
                 "timestamp": final_state["timestamp"],
                 "status": "success"
@@ -528,11 +547,6 @@ Do not repeat the answer. Do not comment on style."""
                 "status": "error",
                 "error": str(e)
             }
-        finally:
-            # Restore original claude_available state
-            self.claude_available = original_claude_available
-            self._skip_context = False
-            self._skip_response = False
 
     def get_status(self) -> Dict[str, Any]:
         """

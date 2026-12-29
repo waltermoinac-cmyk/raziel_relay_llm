@@ -2,9 +2,6 @@
 Wisdom Module - Raziel Relay LLM
 ═══════════════════════════════════════════════════════════════════════════════
 
-"The saddest aspect of life right now is that science gathers knowledge 
-faster than society gathers wisdom." - Isaac Asimov
-
 This module is the philosophical heart of Raziel Relay LLM. Where logic.py thinks,
 and security.py protects, wisdom.py understands. It is the embodiment of
 R. Daneel Olivaw's Zeroth Law—the understanding that the greater good
@@ -53,7 +50,7 @@ class RazielWisdom:
         Initialize the Wisdom Engine
         
         "Wisdom begins with wonder, but it continues with work."
-        - Adapted from Socrates, approved by Asimov
+        - Adapted from Socrates
         """
         self.conversation_history: List[Dict[str, str]] = []
         self.initialization_time = datetime.now()

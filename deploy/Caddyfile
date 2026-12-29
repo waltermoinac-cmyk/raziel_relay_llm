@@ -1,0 +1,15 @@
+# Replace the host name with yours, for example 203-0-113-10.sslip.io
+# (sslip.io maps the name to that IP address) or a DuckDNS name.
+# Caddy obtains and renews the HTTPS certificate automatically.
+raziel.example.invalid {
+	encode gzip
+	request_body {
+		max_size 64KB
+	}
+	reverse_proxy 127.0.0.1:8000
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+}

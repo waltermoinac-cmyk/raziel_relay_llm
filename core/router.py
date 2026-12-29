@@ -47,7 +47,7 @@ class IntelligentRouter:
     """
     Sistema de Enrutamiento Inteligente
     
-    "In Asimov's Foundation, Hari Seldon's equations predicted the optimal
+    "In the Foundation novels, Hari Seldon's equations predicted the optimal
     path. Our router predicts the optimal model combination."
     
     Características:
