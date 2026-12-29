@@ -38,6 +38,8 @@ logger = logging.getLogger(__name__)
 class ProviderSpec:
     base_url: str
     key_env: Optional[str]  # None = no key required (local)
+    timeout: float = 60.0   # seconds per call
+    max_retries: int = 2
 
 
 PROVIDERS: dict[str, ProviderSpec] = {
@@ -46,7 +48,9 @@ PROVIDERS: dict[str, ProviderSpec] = {
     "gemini": ProviderSpec(
         "https://generativelanguage.googleapis.com/v1beta/openai/", "GEMINI_API_KEY"
     ),
-    "ollama": ProviderSpec("http://localhost:11434/v1", None),
+    # A local model on a small CPU server can take minutes per answer, and
+    # retrying a timed-out local call only doubles the wait.
+    "ollama": ProviderSpec("http://localhost:11434/v1", None, timeout=300.0, max_retries=0),
 }
 
 DEFAULT_MODELS: dict[str, dict[str, str]] = {
@@ -138,8 +142,13 @@ def _build_client(stage: str, provider: str, model: Optional[str], temperature: 
         api_key = "ollama"  # the client requires a value; Ollama ignores it
 
     base_url = spec.base_url
+    timeout = spec.timeout
     if provider == "ollama":
         base_url = os.getenv("OLLAMA_BASE_URL", base_url)
+        try:
+            timeout = float(os.getenv("OLLAMA_TIMEOUT") or timeout)
+        except ValueError:
+            logger.warning("Invalid OLLAMA_TIMEOUT; using %s seconds", timeout)
 
     try:
         llm = ChatOpenAI(
@@ -148,8 +157,8 @@ def _build_client(stage: str, provider: str, model: Optional[str], temperature: 
             base_url=base_url,
             temperature=temperature,
             max_tokens=max_tokens,
-            timeout=60,
-            max_retries=2,
+            timeout=timeout,
+            max_retries=spec.max_retries,
         )
         return StageModel(stage, provider, model, llm)
     except Exception as e:  # pragma: no cover - construction rarely fails
@@ -162,35 +171,44 @@ def build_stage_model(stage: str, temperature: float = 0.7, max_tokens: Optional
     """Build the chat model for one pipeline stage from environment variables.
 
     ``<STAGE>_FALLBACK_PROVIDER`` (and optionally ``<STAGE>_FALLBACK_MODEL``)
-    adds a second provider that is tried when the first one fails, for
-    example when its free daily quota is used up.
+    adds providers that are tried in order when the first one fails, for
+    example when its free daily quota is used up. Both take comma-separated
+    lists matched by position, such as ``gemini,ollama`` and
+    ``,qwen2.5:3b`` (an empty model means that provider's default).
     """
     stage = stage.upper()
     temperature = resolve_stage_temperature(stage, temperature)
     provider = os.getenv(f"{stage}_PROVIDER", "groq").strip().lower()
     primary = _build_client(stage, provider, os.getenv(f"{stage}_MODEL"), temperature, max_tokens)
 
-    fallback_provider = (os.getenv(f"{stage}_FALLBACK_PROVIDER") or "").strip().lower()
-    if not fallback_provider:
-        if primary.available:
-            logger.info(f"{stage} stage ready: {primary.label}")
-        return primary
+    providers = [p.strip().lower() for p in (os.getenv(f"{stage}_FALLBACK_PROVIDER") or "").split(",")]
+    models = [m.strip() for m in (os.getenv(f"{stage}_FALLBACK_MODEL") or "").split(",")]
+    fallbacks = []
+    for index, fallback_provider in enumerate(providers):
+        if not fallback_provider:
+            continue
+        model = models[index] if index < len(models) and models[index] else None
+        fallback = _build_client(stage, fallback_provider, model, temperature, max_tokens)
+        if fallback.available:
+            fallbacks.append(fallback)
+        else:
+            logger.warning(f"{stage} fallback unavailable: {fallback.error}")
 
-    fallback = _build_client(stage, fallback_provider, os.getenv(f"{stage}_FALLBACK_MODEL"),
-                             temperature, max_tokens)
-    if not fallback.available:
-        logger.warning(f"{stage} fallback unavailable: {fallback.error}")
-        if primary.available:
-            logger.info(f"{stage} stage ready: {primary.label}")
+    chain = ([primary] if primary.available else []) + fallbacks
+    if not chain:
         return primary
-    if not primary.available:
-        logger.warning(f"{stage} primary unavailable ({primary.error}); using {fallback.label}")
-        return fallback
+    if not primary.available and fallbacks:
+        logger.warning(f"{stage} primary unavailable ({primary.error}); using {chain[0].label}")
+    if len(chain) == 1:
+        logger.info(f"{stage} stage ready: {chain[0].label}")
+        return chain[0]
 
+    first, rest = chain[0], chain[1:]
+    order = ", ".join(f.label for f in rest)
     combined = StageModel(
-        stage, f"{primary.provider}+{fallback.provider}",
-        f"{primary.model} (fallback {fallback.label})",
-        primary.llm.with_fallbacks([fallback.llm]),
+        stage, "+".join(f.provider for f in chain),
+        f"{first.model} (fallback {order})",
+        first.llm.with_fallbacks([f.llm for f in rest]),
     )
-    logger.info(f"{stage} stage ready: {primary.label}, fallback {fallback.label}")
+    logger.info(f"{stage} stage ready: {first.label}, fallback {order}")
     return combined

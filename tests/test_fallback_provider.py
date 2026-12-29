@@ -60,3 +60,36 @@ def test_unusable_fallback_is_ignored(monkeypatch):
     monkeypatch.setenv("RESPONSE_FALLBACK_PROVIDER", "unknown")
     stage = free_llm.build_stage_model("RESPONSE")
     assert stage.label == "groq/openai/gpt-oss-120b"
+
+
+def test_fallback_chain_in_order(monkeypatch):
+    _clear(monkeypatch)
+    monkeypatch.delenv("GEMINI_API_KEY")  # second link unavailable, third answers
+    monkeypatch.setenv("RESPONSE_FALLBACK_PROVIDER", "gemini,ollama")
+    monkeypatch.setenv("RESPONSE_FALLBACK_MODEL", ",qwen2.5:3b")
+    stage = free_llm.build_stage_model("RESPONSE")
+    assert stage.label.endswith("(fallback ollama/qwen2.5:3b)")
+    assert stage.llm.invoke([]).content == "answer from qwen2.5:3b"
+
+
+def test_local_provider_gets_long_timeout_without_retries(monkeypatch):
+    captured = {}
+
+    def fake(**kwargs):
+        captured.update(kwargs)
+        return RunnableLambda(lambda messages: AIMessage(content="ok"))
+
+    monkeypatch.setattr(free_llm, "ChatOpenAI", fake)
+    monkeypatch.setenv("RESPONSE_PROVIDER", "ollama")
+    monkeypatch.delenv("OLLAMA_TIMEOUT", raising=False)
+    for name in ("RESPONSE_MODEL", "RESPONSE_FALLBACK_PROVIDER", "RESPONSE_FALLBACK_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    free_llm.build_stage_model("RESPONSE")
+    assert captured["timeout"] == 300.0 and captured["max_retries"] == 0
+    monkeypatch.setenv("OLLAMA_TIMEOUT", "600")
+    free_llm.build_stage_model("RESPONSE")
+    assert captured["timeout"] == 600.0
+    monkeypatch.setenv("RESPONSE_PROVIDER", "groq")
+    monkeypatch.setenv("GROQ_API_KEY", "synthetic")
+    free_llm.build_stage_model("RESPONSE")
+    assert captured["timeout"] == 60.0 and captured["max_retries"] == 2

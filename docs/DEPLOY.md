@@ -149,6 +149,30 @@ journalctl -u raziel-relay -n 100 --no-pager
 
 In public mode the log records the length of each question, not its text.
 
+## Optional: a local model as the last fallback
+
+A local model removes the dependence on free-account terms, but a 1 GB VM
+cannot run one usefully: `VM.Standard.E2.1.Micro` has a baseline of 1/8 OCPU
+and Azure B1s is burstable, so even a 0.5B model would be very slow. The
+Always Free Ampere A1 allowance (2 OCPUs and 12 GB in total, when the region
+has capacity) can run a 3B model at a few tokens per second, so a full answer
+takes a minute or more and the VM serves about one question at a time. Use it
+as the last link of the chain, not as the main provider.
+
+On the A1 VM, install Ollama, pull a small model (for example
+`ollama pull qwen2.5:3b`), make it listen on the VCN's private address
+(`OLLAMA_HOST=0.0.0.0` in the service) and allow port 11434 only from the
+Raziel VM's private IP in the security list. Then, on the Raziel VM:
+
+```env
+OLLAMA_BASE_URL=http://<A1_PRIVATE_IP>:11434/v1
+OLLAMA_TIMEOUT=300
+RESPONSE_FALLBACK_PROVIDER=gemini,ollama
+RESPONSE_FALLBACK_MODEL=,qwen2.5:3b
+```
+
+Ollama calls get a 300-second timeout and no retries by default.
+
 ## Limits and caveats
 
 - **Free quotas are shared by every visitor.** When the server-wide or
