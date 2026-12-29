@@ -74,7 +74,8 @@ For Ollama, pull the models first, for example `ollama pull qwen2.5-coder:7b`.
 python -m core.server
 ```
 
-Then open http://localhost:8000 for the web UI.
+Then open http://localhost:8000 for the web UI. Each answer has buttons to save
+it as Markdown or as a PDF (through the browser print dialog).
 
 ## Docker (local development)
 
