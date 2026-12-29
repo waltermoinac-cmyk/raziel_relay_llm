@@ -58,7 +58,7 @@ sudo useradd --system --home-dir /opt/raziel_relay_llm --shell /usr/sbin/nologin
 cd /opt/raziel_relay_llm
 sudo python3 -m venv venv
 sudo venv/bin/pip install --no-cache-dir -r requirements-server.txt
-sudo install -d -m 0700 -o raziel -g raziel keys
+sudo install -d -m 0700 -o raziel -g raziel keys data
 sudo install -m 0600 -o raziel -g raziel .env.example .env
 sudo nano .env
 ```
@@ -85,6 +85,10 @@ RAZIEL_TRUSTED_PROXY_HOPS=1
 RAZIEL_PUBLIC_PER_MINUTE=5
 RAZIEL_PUBLIC_PER_DAY=50
 RAZIEL_PUBLIC_GLOBAL_PER_DAY=100
+# Anonymous log of questions and answers, kept 30 days (see below).
+RAZIEL_SAVE_ANSWERS=true
+RAZIEL_ANSWERS_RETENTION_DAYS=30
+RAZIEL_PRIVACY_NOTICE=Las preguntas y respuestas se guardan de forma anónima durante {days} días para mejorar el servicio. No escribas datos personales.
 # Your own key, to use the server without the public limits.
 RAZIEL_API_KEYS=<output of: python3 -c "import secrets; print(secrets.token_urlsafe(32))">
 ```
@@ -147,7 +151,30 @@ sudo systemctl restart raziel-relay
 journalctl -u raziel-relay -n 100 --no-pager
 ```
 
-In public mode the log records the length of each question, not its text.
+In public mode the service log records the length of each question, not its
+text.
+
+## Reviewing questions and answers
+
+With `RAZIEL_SAVE_ANSWERS=true`, each answer is stored in
+`data/answers.db` (SQLite) with the hour it was asked (UTC), tier, question,
+answer, the models that answered, response time and status. No IP address,
+partial address, user agent or other identifier is stored, and rows older
+than `RAZIEL_ANSWERS_RETENTION_DAYS` are deleted automatically. The web UI
+shows the `RAZIEL_PRIVACY_NOTICE` text under the question box while the log is
+on. Visitors can also save any answer themselves as Markdown or PDF.
+
+Export the log as CSV:
+
+```bash
+cd /opt/raziel_relay_llm
+sudo -u raziel venv/bin/python -m scripts.export_answers > ~/answers.csv
+sudo -u raziel venv/bin/python -m scripts.export_answers --limit 20
+```
+
+About 3 KB per answer, so 100 answers a day for 30 days is roughly 9 MB.
+Visitors may still type personal data into a question, so read the export
+with that in mind and do not publish it.
 
 ## Optional: a local model as the last fallback
 

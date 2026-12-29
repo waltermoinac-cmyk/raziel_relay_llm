@@ -119,6 +119,17 @@ _APPROVAL_TOKENS = frozenset({
 _APPROVAL_SUFFIXES = frozenset({"LOOKS GOOD", "NO ISSUES FOUND"})
 
 
+def _model_name(response, fallback: str = "unknown") -> str:
+    """Name of the model that actually answered (it may be a fallback)."""
+    metadata = getattr(response, "response_metadata", None) or {}
+    return metadata.get("model_name") or metadata.get("model") or fallback
+
+
+def _configured_model(logic, stage_attr: str) -> str:
+    stage = getattr(logic, stage_attr, None)
+    return getattr(stage, "model", None) or "unknown"
+
+
 def is_review_approval(text: str) -> bool:
     """Return True for approval-only replies, including common longer forms.
 
@@ -159,6 +170,8 @@ class RazielState(TypedDict):
     skip_context: bool
     skip_response: bool
     skip_review: bool
+    # "stage: model" for every stage that produced output in this request.
+    models_used: List[str]
 
 
 class RazielLogic:
@@ -300,6 +313,8 @@ Be factual and neutral. Do not answer the question itself. Do not invent data.
             
             messages = [HumanMessage(content=context_prompt)]
             response = self.gemini.invoke(messages)
+            state.setdefault("models_used", []).append(
+                "context: " + _model_name(response, _configured_model(self, "context_stage")))
             
             state["sefer_context"] = response.content
             logger.info(f"Context extracted: {response.content[:100]}...")
@@ -362,6 +377,9 @@ Write the answer following these rules:
             
             messages = [HumanMessage(content=construction_prompt)]
             response = llm.invoke(messages)
+            stage = "response_stage" if llm is self.gpt4o else "context_stage"
+            state.setdefault("models_used", []).append(
+                "response: " + _model_name(response, _configured_model(self, stage)))
             
             state["final_response"] = response.content
             logger.info(f"Response constructed: {response.content[:100]}...")
@@ -415,6 +433,8 @@ Reply in ONE of these two ways:
 Do not repeat the answer. Do not comment on style."""
 
             response = self.review_stage.llm.invoke([HumanMessage(content=enhancement_prompt)])
+            state.setdefault("models_used", []).append(
+                "review: " + _model_name(response, _configured_model(self, "review_stage")))
             enhancement = (response.content or "").strip()
             state["claude_enhancement"] = enhancement
 
@@ -498,6 +518,7 @@ Do not repeat the answer. Do not comment on style."""
             "skip_context": skip_context,
             "skip_response": skip_response,
             "skip_review": skip_review,
+            "models_used": [],
         }
 
         try:
@@ -509,6 +530,7 @@ Do not repeat the answer. Do not comment on style."""
                 "response": final_state["final_response"],
                 "sefer_context": final_state["sefer_context"],
                 "claude_enhancement": final_state["claude_enhancement"],
+                "models_used": list(final_state.get("models_used") or []),
                 "mandate_check": final_state["mandate_check"],
                 "timestamp": final_state["timestamp"],
                 "status": "success"

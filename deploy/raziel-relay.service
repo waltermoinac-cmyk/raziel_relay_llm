@@ -20,7 +20,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/opt/raziel_relay_llm/keys
+ReadWritePaths=/opt/raziel_relay_llm/keys /opt/raziel_relay_llm/data
 MemoryMax=600M
 
 [Install]

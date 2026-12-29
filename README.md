@@ -136,6 +136,13 @@ public budgets for the owner.
 | `RAZIEL_MAX_MESSAGE_CHARS` | `2000` | Longest accepted question |
 | `RAZIEL_MAX_CONCURRENT` | `4` | Simultaneous queries; extra ones get 503 |
 
+Set `RAZIEL_SAVE_ANSWERS=true` to keep an anonymous log of questions and
+answers in `data/answers.db` for reviewing quality: hour, tier, question,
+answer, models, response time and status, with no IP address or other
+identifier, deleted after `RAZIEL_ANSWERS_RETENTION_DAYS` (default 30). The
+web UI shows a notice (`RAZIEL_PRIVACY_NOTICE`) while it is on, and
+`python -m scripts.export_answers` exports the log as CSV.
+
 [docs/DEPLOY.md](docs/DEPLOY.md) walks through a free 24/7 setup on an Oracle
 Cloud Always Free VM with HTTPS. The Docker image also honours the `PORT`
 variable that hosting platforms set.

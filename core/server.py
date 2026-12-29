@@ -23,9 +23,11 @@ from typing import Optional, Dict, Any
 from datetime import datetime
 import logging
 import os
+import time
 from pathlib import Path
 
 # Raziel's cognitive modules
+from .answer_log import AnswerLog
 from .api_access import ApiAccess, csv_values
 from .public_access import (
     ConcurrencyGate, PublicLimiter, client_address, env_flag, non_negative_int, positive_int,
@@ -72,6 +74,23 @@ public_limiter = PublicLimiter(
 max_message_chars = positive_int(os.getenv("RAZIEL_MAX_MESSAGE_CHARS"), 2000, "RAZIEL_MAX_MESSAGE_CHARS")
 pipeline_gate = ConcurrencyGate(
     positive_int(os.getenv("RAZIEL_MAX_CONCURRENT"), 4, "RAZIEL_MAX_CONCURRENT"))
+
+# Optional anonymous log of questions and answers for reviewing quality.
+DEFAULT_PRIVACY_NOTICE = (
+    "Questions and answers are stored anonymously for {days} days to improve the "
+    "service. Nothing that identifies you is stored. Do not include personal data."
+)
+answer_log = None
+retention_days = positive_int(
+    os.getenv("RAZIEL_ANSWERS_RETENTION_DAYS"), 30, "RAZIEL_ANSWERS_RETENTION_DAYS")
+if env_flag(os.getenv("RAZIEL_SAVE_ANSWERS")):
+    answer_log = AnswerLog(
+        os.getenv("RAZIEL_ANSWERS_DB")
+        or Path(__file__).resolve().parent.parent / "data" / "answers.db",
+        retention_days=retention_days,
+    )
+privacy_notice = (os.getenv("RAZIEL_PRIVACY_NOTICE") or DEFAULT_PRIVACY_NOTICE).replace(
+    "{days}", str(retention_days))
 
 
 async def require_api_access(api_key: Optional[str] = Security(key_header)):
@@ -240,6 +259,24 @@ def ask_raziel(query: QueryRequest):
         return _answer(query)
 
 
+def _save_answer(query: QueryRequest, result: Dict[str, Any], latency_ms: float) -> None:
+    """Store the question and answer anonymously when the answer log is enabled."""
+    if answer_log is None:
+        return
+    try:
+        answer_log.record(
+            tier=query.tier,
+            question=query.message,
+            answer=result.get("response", ""),
+            models=", ".join(result.get("models_used") or []),
+            latency_ms=latency_ms,
+            status=result.get("status", "unknown"),
+        )
+    except Exception:
+        # Saving is best effort; the visitor still gets the answer.
+        logger.exception("Could not save the answer")
+
+
 def _answer(query: QueryRequest) -> QueryResponse:
     """Route, run the pipeline and sign the answer."""
     
@@ -261,12 +298,14 @@ def _answer(query: QueryRequest) -> QueryResponse:
     
     # PASO 2: Process query through Raziel's logic con configuración del router
     try:
+        started = time.monotonic()
         result = raziel_logic.process(
             query.message,
             skip_context=not routing_decision.use_context,
             skip_response=not routing_decision.use_response,
             skip_review=not routing_decision.use_review
         )
+        _save_answer(query, result, (time.monotonic() - started) * 1000)
         
         if routing_decision.tier == "free":
             tier_used = f"Free ({routing_decision.complexity.value})"
@@ -308,6 +347,16 @@ def _answer(query: QueryRequest) -> QueryResponse:
         # Log the details; do not send internal errors to the client.
         logger.exception("Query processing failed")
         raise HTTPException(status_code=500, detail="Processing error. Please try again.")
+
+
+@app.get("/privacy")
+async def privacy():
+    """Tell the web UI whether answers are stored, so it can show the notice."""
+    return {
+        "saves_answers": answer_log is not None,
+        "retention_days": retention_days if answer_log is not None else 0,
+        "notice": privacy_notice if answer_log is not None else "",
+    }
 
 
 @app.get("/health")

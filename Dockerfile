@@ -8,7 +8,7 @@ COPY requirements-server.txt ./
 RUN python -m pip install --no-cache-dir -r requirements-server.txt \
     && groupadd --gid 10001 raziel \
     && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin raziel \
-    && install -d -m 0700 -o raziel -g raziel /app/keys
+    && install -d -m 0700 -o raziel -g raziel /app/keys /app/data
 
 COPY core/ ./core/
 COPY adapters/ ./adapters/

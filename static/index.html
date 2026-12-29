@@ -186,6 +186,12 @@
             font-size: 0.8em;
         }
 
+        .privacy-notice {
+            margin-top: 8px;
+            font-size: 0.8em;
+            color: #a0a0c0;
+        }
+
         .input-area {
             display: flex;
             gap: 10px;
@@ -408,6 +414,7 @@
                 <textarea id="userInput" maxlength="2000" placeholder="Ask Raziel anything... (Press Ctrl+Enter to send)"></textarea>
                 <button onclick="sendMessage()" id="sendButton">Send</button>
             </div>
+            <p id="privacyNotice" class="privacy-notice" hidden></p>
         </div>
         
         <div class="mandate-footer">
@@ -423,8 +430,25 @@
         
         // Load system status on page load
         window.onload = async function() {
+            loadPrivacyNotice();
             await loadStatus();
         };
+
+        // Show the storage notice when the server keeps an anonymous answer log.
+        async function loadPrivacyNotice() {
+            try {
+                const response = await fetch('/privacy');
+                if (!response.ok) return;
+                const info = await response.json();
+                const notice = document.getElementById('privacyNotice');
+                if (info.saves_answers && info.notice) {
+                    notice.textContent = info.notice;
+                    notice.hidden = false;
+                }
+            } catch (error) {
+                console.error('Failed to load privacy notice:', error);
+            }
+        }
         
         // Ctrl+Enter to send
         document.getElementById('userInput').addEventListener('keydown', function(e) {
