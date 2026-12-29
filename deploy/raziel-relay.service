@@ -1,0 +1,27 @@
+# systemd unit for a public Raziel Relay LLM server behind Caddy.
+# Install: sudo cp deploy/raziel-relay.service /etc/systemd/system/
+[Unit]
+Description=Raziel Relay LLM (FastAPI)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=raziel
+Group=raziel
+# Settings are read from /opt/raziel_relay_llm/.env by python-dotenv.
+WorkingDirectory=/opt/raziel_relay_llm
+UMask=0077
+# Loopback only: Caddy terminates HTTPS and forwards to this port.
+ExecStart=/opt/raziel_relay_llm/venv/bin/python -m uvicorn core.server:app --host 127.0.0.1 --port 8000 --workers 1
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/raziel_relay_llm/keys
+MemoryMax=600M
+
+[Install]
+WantedBy=multi-user.target

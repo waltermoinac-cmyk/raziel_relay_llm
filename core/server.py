@@ -18,7 +18,7 @@ from fastapi.security import APIKeyHeader
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional, Dict, Any
 from datetime import datetime
 import logging
@@ -27,6 +27,9 @@ from pathlib import Path
 
 # Raziel's cognitive modules
 from .api_access import ApiAccess, csv_values
+from .public_access import (
+    ConcurrencyGate, PublicLimiter, client_address, env_flag, non_negative_int, positive_int,
+)
 from .logic import RazielLogic
 from .security import RazielSecurity
 from .router import IntelligentRouter, route_query
@@ -55,9 +58,39 @@ api_access = ApiAccess(
 )
 key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
+# Public mode: anyone may use /ask without a key, within per-address and
+# server-wide budgets. A valid API key (if configured) bypasses those budgets.
+public_mode = env_flag(os.getenv("RAZIEL_PUBLIC_MODE"))
+trusted_proxy_hops = non_negative_int(
+    os.getenv("RAZIEL_TRUSTED_PROXY_HOPS"), 0, "RAZIEL_TRUSTED_PROXY_HOPS")
+public_limiter = PublicLimiter(
+    per_minute=positive_int(os.getenv("RAZIEL_PUBLIC_PER_MINUTE"), 5, "RAZIEL_PUBLIC_PER_MINUTE"),
+    per_day=positive_int(os.getenv("RAZIEL_PUBLIC_PER_DAY"), 50, "RAZIEL_PUBLIC_PER_DAY"),
+    global_per_day=positive_int(os.getenv("RAZIEL_PUBLIC_GLOBAL_PER_DAY"), 300,
+                                "RAZIEL_PUBLIC_GLOBAL_PER_DAY"),
+)
+max_message_chars = positive_int(os.getenv("RAZIEL_MAX_MESSAGE_CHARS"), 2000, "RAZIEL_MAX_MESSAGE_CHARS")
+pipeline_gate = ConcurrencyGate(
+    positive_int(os.getenv("RAZIEL_MAX_CONCURRENT"), 4, "RAZIEL_MAX_CONCURRENT"))
+
 
 async def require_api_access(api_key: Optional[str] = Security(key_header)):
     """Authorize before provider work or detailed status disclosure."""
+    if public_mode and (not api_key or not api_access.enabled):
+        return
+    api_access.authorize(api_key)
+
+
+async def require_ask_access(request: Request, api_key: Optional[str] = Security(key_header)):
+    """Authorize /ask: key holders use their key budget, anonymous users the public one."""
+    if public_mode and (not api_key or not api_access.enabled):
+        address = client_address(
+            request.client.host if request.client else None,
+            request.headers.get("x-forwarded-for"),
+            trusted_proxy_hops,
+        )
+        public_limiter.charge(address)
+        return
     api_access.authorize(api_key)
 
 
@@ -88,7 +121,7 @@ logger.info("Raziel Relay LLM server ready. Master Mandate active.")
 # Request/Response Models
 class QueryRequest(BaseModel):
     """User query request"""
-    message: str
+    message: str = Field(min_length=1, max_length=max_message_chars)
     tier: str = "free"  # "free" or "premium"
     user_id: Optional[str] = "anonymous"
 
@@ -173,8 +206,8 @@ async def get_status():
     )
 
 
-@app.post("/ask", response_model=QueryResponse, dependencies=[Depends(require_api_access)])
-async def ask_raziel(query: QueryRequest):
+@app.post("/ask", response_model=QueryResponse, dependencies=[Depends(require_ask_access)])
+def ask_raziel(query: QueryRequest):
     """
     Ask Raziel a question
     
@@ -186,12 +219,29 @@ async def ask_raziel(query: QueryRequest):
         
     Returns:
         QueryResponse: Raziel's response with full metadata
+
+    Declared with ``def`` so FastAPI runs it in a worker thread: the blocking
+    provider calls no longer freeze the event loop (and /health) while a
+    query is being answered.
     """
-    logger.info(f"Query received: '{query.message[:50]}...' (Tier: {query.tier})")
-    
+    if public_mode:
+        # Do not keep visitors' questions in the server log.
+        logger.info(f"Query received: {len(query.message)} characters (Tier: {query.tier})")
+    else:
+        logger.info(f"Query received: '{query.message[:50]}...' (Tier: {query.tier})")
+
     # Validate tier
     if query.tier not in ["free", "premium"]:
         raise HTTPException(status_code=400, detail="Invalid tier. Must be 'free' or 'premium'")
+    if not query.message.strip():
+        raise HTTPException(status_code=400, detail="The message is empty")
+
+    with pipeline_gate:
+        return _answer(query)
+
+
+def _answer(query: QueryRequest) -> QueryResponse:
+    """Route, run the pipeline and sign the answer."""
     
     # PASO 1: Router analiza y decide qué modelos usar
     routing_decision = route_query(query.message, query.tier)
@@ -252,9 +302,12 @@ async def ask_raziel(query: QueryRequest):
             status=result["status"]
         )
         
-    except Exception as e:
-        logger.error(f"Query processing failed: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Processing error: {str(e)}")
+    except HTTPException:
+        raise
+    except Exception:
+        # Log the details; do not send internal errors to the client.
+        logger.exception("Query processing failed")
+        raise HTTPException(status_code=500, detail="Processing error. Please try again.")
 
 
 @app.get("/health")

@@ -349,7 +349,7 @@
             <input id="apiKey" type="password" autocomplete="off" spellcheck="false">
             <button type="button" onclick="loadStatus()">Refresh status</button>
             <div class="input-area">
-                <textarea id="userInput" placeholder="Ask Raziel anything... (Press Ctrl+Enter to send)"></textarea>
+                <textarea id="userInput" maxlength="2000" placeholder="Ask Raziel anything... (Press Ctrl+Enter to send)"></textarea>
                 <button onclick="sendMessage()" id="sendButton">Send</button>
             </div>
         </div>
@@ -382,16 +382,30 @@
             return key ? { 'X-API-Key': key } : {};
         }
 
-        function rateLimitMessage(response) {
+        function waitText(seconds) {
+            if (seconds >= 7200) return Math.ceil(seconds / 3600) + ' hours.';
+            if (seconds >= 120) return Math.ceil(seconds / 60) + ' minutes.';
+            return seconds + (seconds === 1 ? ' second.' : ' seconds.');
+        }
+
+        function rateLimitMessage(response, prefix = 'Rate limit exceeded.') {
             const retryAfter = response.headers.get('Retry-After');
             if (retryAfter !== null && /^\d+$/.test(retryAfter)) {
                 const seconds = Number(retryAfter);
                 if (Number.isSafeInteger(seconds)) {
-                    return 'Rate limit exceeded. Try again in ' + seconds
-                        + (seconds === 1 ? ' second.' : ' seconds.');
+                    return prefix + ' Try again in ' + waitText(seconds);
                 }
             }
-            return 'Rate limit exceeded. Try again later.';
+            return prefix + ' Try again later.';
+        }
+
+        function errorDetail(data) {
+            const detail = data && data.detail;
+            if (Array.isArray(detail)) {
+                // Validation errors, for example a message that is too long.
+                return detail.map(item => item && item.msg ? item.msg : String(item)).join('; ');
+            }
+            return detail || 'Unknown error';
         }
 
         async function loadStatus() {
@@ -474,6 +488,10 @@
                     addMessage('raziel', rateLimitMessage(response), 'System', null);
                     return;
                 }
+                if (response.status === 503) {
+                    addMessage('raziel', rateLimitMessage(response, 'The server is busy.'), 'System', null);
+                    return;
+                }
                 const data = await response.json();
                 
                 if (response.ok) {
@@ -483,7 +501,7 @@
                         timestamp: data.timestamp
                     });
                 } else {
-                    addMessage('raziel', `Error: ${data.detail || 'Unknown error'}`, 'System', null);
+                    addMessage('raziel', 'Error: ' + errorDetail(data), 'System', null);
                 }
             } catch (error) {
                 addMessage('raziel', `Connection error: ${error.message}`, 'System', null);
