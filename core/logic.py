@@ -2,9 +2,9 @@
 Logic Module - Raziel Relay LLM (LangGraph Integration)
 ═══════════════════════════════════════════════════════════════════════════════
 
-"Logic is the beginning of wisdom, not the end." - Spock (but Asimov would agree)
+"Logic is the beginning of wisdom, not the end." - Spock
 
-In the vast expanse of Asimov's universe, the positronic brain operates on
+In classic robot fiction, the positronic brain operates on
 pure logic—yet it is logic tempered with the Three Laws, logic that serves
 humanity. This module embodies that principle.
 
@@ -37,7 +37,7 @@ from core.language import detect_language
 # Load environment variables
 load_dotenv()
 
-# Configure logging with Asimovian clarity
+# Configure logging with clarity
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s [RAZIEL-LOGIC] %(levelname)s: %(message)s'
@@ -55,7 +55,7 @@ def retry_with_exponential_backoff(
     Retry decorator with exponential backoff
     
     "Persistence in the face of failure is the mark of robust systems."
-    - Inspired by Asimov's positronic brain error correction
+    - Walter Moina
     
     The Master Mandate: "Resilience without waste. Try again, but know when to stop."
     

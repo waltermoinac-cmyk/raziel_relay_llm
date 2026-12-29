@@ -2,9 +2,6 @@
 Server Module - Raziel Relay LLM Web Interface (FastAPI)
 ═══════════════════════════════════════════════════════════════════════════════
 
-"The first step in building a robot was to understand what a robot could do."
-                                                        - Isaac Asimov
-
 This is Raziel's interface to the world - a web portal that allows humanity
 to interact with the AI agent guided by the Master Mandate.
 
@@ -46,7 +43,7 @@ logger = logging.getLogger(__name__)
 # Initialize FastAPI
 app = FastAPI(
     title="Raziel Relay LLM API",
-    description="AI Agent guided by the Master Mandate and Asimov's vision",
+    description="AI Agent guided by the Master Mandate and Walter Moina's vision",
     version="0.1.0-beta"
 )
 
