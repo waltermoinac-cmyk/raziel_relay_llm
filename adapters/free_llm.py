@@ -61,11 +61,12 @@ DEFAULT_MODELS: dict[str, dict[str, str]] = {
         "REVIEW": "meta-llama/llama-3.3-70b-instruct:free",
     },
     # gemini-2.0-flash was shut down on 2026-06-01; see
-    # https://ai.google.dev/gemini-api/docs/deprecations
+    # https://ai.google.dev/gemini-api/docs/deprecations . Flash-Lite has a
+    # much larger free daily quota than Flash, which suits a public server.
     "gemini": {
         "CONTEXT": "gemini-3.5-flash-lite",
-        "RESPONSE": "gemini-3.8-flash",
-        "REVIEW": "gemini-3.8-flash",
+        "RESPONSE": "gemini-3.5-flash-lite",
+        "REVIEW": "gemini-3.5-flash-lite",
     },
     "ollama": {
         "CONTEXT": "llama3.2",
@@ -116,18 +117,16 @@ def resolve_stage_temperature(stage: str, default: float) -> float:
     return value
 
 
-def build_stage_model(stage: str, temperature: float = 0.7, max_tokens: Optional[int] = None) -> StageModel:
-    """Build the chat model for one pipeline stage from environment variables."""
-    stage = stage.upper()
-    temperature = resolve_stage_temperature(stage, temperature)
-    provider = os.getenv(f"{stage}_PROVIDER", "groq").strip().lower()
+def _build_client(stage: str, provider: str, model: Optional[str], temperature: float,
+                  max_tokens: Optional[int]) -> StageModel:
+    """Build one OpenAI-compatible client for *provider*, or a StageModel with the error."""
     spec = PROVIDERS.get(provider)
     if spec is None:
         msg = f"Unknown provider '{provider}' for {stage} (options: {', '.join(PROVIDERS)})"
         logger.error(msg)
         return StageModel(stage, provider, "", None, msg)
 
-    model = os.getenv(f"{stage}_MODEL") or DEFAULT_MODELS[provider][stage]
+    model = model or DEFAULT_MODELS[provider][stage]
 
     if spec.key_env:
         api_key = os.getenv(spec.key_env)
@@ -152,9 +151,46 @@ def build_stage_model(stage: str, temperature: float = 0.7, max_tokens: Optional
             timeout=60,
             max_retries=2,
         )
-        logger.info(f"{stage} stage ready: {provider}/{model}")
         return StageModel(stage, provider, model, llm)
     except Exception as e:  # pragma: no cover - construction rarely fails
         msg = f"{stage} init failed: {type(e).__name__}: {e}"
         logger.error(msg)
         return StageModel(stage, provider, model, None, msg)
+
+
+def build_stage_model(stage: str, temperature: float = 0.7, max_tokens: Optional[int] = None) -> StageModel:
+    """Build the chat model for one pipeline stage from environment variables.
+
+    ``<STAGE>_FALLBACK_PROVIDER`` (and optionally ``<STAGE>_FALLBACK_MODEL``)
+    adds a second provider that is tried when the first one fails, for
+    example when its free daily quota is used up.
+    """
+    stage = stage.upper()
+    temperature = resolve_stage_temperature(stage, temperature)
+    provider = os.getenv(f"{stage}_PROVIDER", "groq").strip().lower()
+    primary = _build_client(stage, provider, os.getenv(f"{stage}_MODEL"), temperature, max_tokens)
+
+    fallback_provider = (os.getenv(f"{stage}_FALLBACK_PROVIDER") or "").strip().lower()
+    if not fallback_provider:
+        if primary.available:
+            logger.info(f"{stage} stage ready: {primary.label}")
+        return primary
+
+    fallback = _build_client(stage, fallback_provider, os.getenv(f"{stage}_FALLBACK_MODEL"),
+                             temperature, max_tokens)
+    if not fallback.available:
+        logger.warning(f"{stage} fallback unavailable: {fallback.error}")
+        if primary.available:
+            logger.info(f"{stage} stage ready: {primary.label}")
+        return primary
+    if not primary.available:
+        logger.warning(f"{stage} primary unavailable ({primary.error}); using {fallback.label}")
+        return fallback
+
+    combined = StageModel(
+        stage, f"{primary.provider}+{fallback.provider}",
+        f"{primary.model} (fallback {fallback.label})",
+        primary.llm.with_fallbacks([fallback.llm]),
+    )
+    logger.info(f"{stage} stage ready: {primary.label}, fallback {fallback.label}")
+    return combined

@@ -68,6 +68,16 @@ REVIEW_MODEL=qwen2.5-coder:7b
 
 For Ollama, pull the models first, for example `ollama pull qwen2.5-coder:7b`.
 
+Any stage can also have a second provider that is tried when the first one
+fails, for example when its free daily quota is used up:
+
+```env
+RESPONSE_PROVIDER=groq
+RESPONSE_FALLBACK_PROVIDER=gemini
+# Optional; otherwise the provider's default model for that stage
+RESPONSE_FALLBACK_MODEL=gemini-3.5-flash-lite
+```
+
 ### Run the server
 
 ```bash
@@ -120,7 +130,7 @@ public budgets for the owner.
 | `RAZIEL_PUBLIC_MODE` | `false` | Allow anonymous use of `/ask` |
 | `RAZIEL_PUBLIC_PER_MINUTE` | `5` | Requests per client address per minute |
 | `RAZIEL_PUBLIC_PER_DAY` | `50` | Requests per client address per 24 hours |
-| `RAZIEL_PUBLIC_GLOBAL_PER_DAY` | `300` | Requests for the whole server per 24 hours |
+| `RAZIEL_PUBLIC_GLOBAL_PER_DAY` | `100` | Requests for the whole server per 24 hours |
 | `RAZIEL_TRUSTED_PROXY_HOPS` | `0` | Reverse proxies that append to `X-Forwarded-For` (1 behind Caddy) |
 | `RAZIEL_MAX_MESSAGE_CHARS` | `2000` | Longest accepted question |
 | `RAZIEL_MAX_CONCURRENT` | `4` | Simultaneous queries; extra ones get 503 |

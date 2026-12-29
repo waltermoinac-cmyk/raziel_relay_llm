@@ -66,7 +66,7 @@ trusted_proxy_hops = non_negative_int(
 public_limiter = PublicLimiter(
     per_minute=positive_int(os.getenv("RAZIEL_PUBLIC_PER_MINUTE"), 5, "RAZIEL_PUBLIC_PER_MINUTE"),
     per_day=positive_int(os.getenv("RAZIEL_PUBLIC_PER_DAY"), 50, "RAZIEL_PUBLIC_PER_DAY"),
-    global_per_day=positive_int(os.getenv("RAZIEL_PUBLIC_GLOBAL_PER_DAY"), 300,
+    global_per_day=positive_int(os.getenv("RAZIEL_PUBLIC_GLOBAL_PER_DAY"), 100,
                                 "RAZIEL_PUBLIC_GLOBAL_PER_DAY"),
 )
 max_message_chars = positive_int(os.getenv("RAZIEL_MAX_MESSAGE_CHARS"), 2000, "RAZIEL_MAX_MESSAGE_CHARS")

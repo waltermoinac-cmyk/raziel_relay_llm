@@ -69,7 +69,7 @@ def _retry_after(oldest, window, now):
 class PublicLimiter:
     """Rolling per-client and global budgets for anonymous requests."""
 
-    def __init__(self, per_minute=5, per_day=50, global_per_day=300,
+    def __init__(self, per_minute=5, per_day=50, global_per_day=100,
                  max_clients=10000, clock=monotonic):
         for name, value in (("per_minute", per_minute), ("per_day", per_day),
                             ("global_per_day", global_per_day), ("max_clients", max_clients)):

@@ -67,26 +67,33 @@ Settings for a public server (keep the rest of `.env.example` as it is):
 
 ```env
 GROQ_API_KEY=<your Groq key>
-GEMINI_API_KEY=<your Gemini key, optional>
+GEMINI_API_KEY=<your Gemini key>
 
-# Spread the load over two free providers (optional).
+# Two free providers, each stage with the other as fallback.
+# Gemini stages use gemini-3.5-flash-lite (the Flash-Lite model has a much
+# larger free daily quota than Flash).
 CONTEXT_PROVIDER=gemini
+CONTEXT_FALLBACK_PROVIDER=groq
 RESPONSE_PROVIDER=groq
+RESPONSE_FALLBACK_PROVIDER=gemini
 REVIEW_PROVIDER=gemini
+REVIEW_FALLBACK_PROVIDER=groq
+REVIEW_FALLBACK_MODEL=openai/gpt-oss-20b
 
 RAZIEL_PUBLIC_MODE=true
 RAZIEL_TRUSTED_PROXY_HOPS=1
 RAZIEL_PUBLIC_PER_MINUTE=5
 RAZIEL_PUBLIC_PER_DAY=50
-RAZIEL_PUBLIC_GLOBAL_PER_DAY=300
+RAZIEL_PUBLIC_GLOBAL_PER_DAY=100
 # Your own key, to use the server without the public limits.
 RAZIEL_API_KEYS=<output of: python3 -c "import secrets; print(secrets.token_urlsafe(32))">
 ```
 
 Set `RAZIEL_PUBLIC_GLOBAL_PER_DAY` from your provider quotas: a query makes
-up to three provider calls (context, response, review), so the server-wide cap
-should be at most the smallest daily request quota of the models you use,
-divided by three. Check your current numbers on each provider's limits page
+up to three provider calls (context, response, review). In December 2026 the
+free quotas were roughly 100 requests a day per Groq model and about 500 a day
+for Gemini Flash-Lite (per Google Cloud project, reset at midnight Pacific
+time), which is why the default is 100 queries a day. Check your current numbers on each provider's limits page
 (for Groq, Settings > Limits in the console).
 
 Keep one value per line. Do not put comments after a value on the same line.
