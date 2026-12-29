@@ -306,6 +306,8 @@
         /* "Save as PDF" prints only the chosen answer, dark on white. */
         .print-question { display: none; }
 
+        @page { margin: 2cm; }
+
         @media print {
             body.printing { background: #fff; padding: 0; }
             body.printing .container { max-width: none; }
@@ -327,6 +329,8 @@
             }
             body.printing .print-target,
             body.printing .print-target * { color: #000 !important; }
+            body.printing .print-target .text.rich ol,
+            body.printing .print-target .text.rich ul { margin-left: 3em; }
             body.printing .print-question {
                 display: block;
                 white-space: pre-wrap;
