@@ -84,7 +84,8 @@ RESPONSE_FALLBACK_MODEL=gemini-3.5-flash-lite
 python -m core.server
 ```
 
-Then open http://localhost:8000 for the web UI.
+Then open http://localhost:8000 for the web UI. Each answer has buttons to save
+it as Markdown or as a PDF (through the browser print dialog).
 
 ## Docker (local development)
 
