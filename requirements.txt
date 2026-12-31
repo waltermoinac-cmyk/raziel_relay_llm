@@ -1,18 +1,18 @@
 # Raziel Relay LLM Dependencies
-# Following the Master Mandate: "All dependencies must serve the greater good"
 
 # Core AI Framework
 -r requirements-server.txt
 
+# Constraints file for indirect dependencies
+-c constraints.txt
+
 # Academic Knowledge Verification
-# "Truth must be verifiable through multiple sources" - Master Mandate
-requests
-httpx
-semanticscholar
-arxiv
-scholarly
+requests >= 2.32, < 2.34
+httpx==0.29.0
+semanticscholar==0.12.0
+arxiv == 3.0.0
+scholarly==1.7.11
 
 # Vector Memory and Knowledge Persistence
-# "Knowledge must be remembered and retrieved efficiently" - Master Mandate
-faiss-cpu
-sentence-transformers
+faiss-cpu==1.16.1
+sentence-transformers==6.3.0
