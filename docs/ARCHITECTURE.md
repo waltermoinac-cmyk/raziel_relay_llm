@@ -330,10 +330,9 @@ callers cannot tell a bad signature from a corrupted one.
 
 ### What the client receives
 
-The endpoint currently returns `signature[:100] + "..."`: a **truncated**
-string kept short for display. A truncated signature cannot be verified. To
-verify a response, a client needs the full Base64 signature, which the API does
-not expose yet. Keep this in mind if you build tooling on top of it.
+The endpoint returns the full Base64 signature. `GET /public-key` returns the
+matching public key as PEM, without authentication because it is not secret. The
+README shows how to verify a response with both.
 
 ### Verifying a signature offline
 
@@ -395,4 +394,4 @@ search with FAISS memory).
 3. `RazielLogic.process()` runs the graph: context → response → review → check.
 4. The final text is signed and the signature is self-verified.
 5. The server returns `response`, `sefer_context`, `mandate_check`,
-   `timestamp`, a truncated `signature`, `tier_used` and `status`.
+   `timestamp`, the full `signature`, `tier_used` and `status`.

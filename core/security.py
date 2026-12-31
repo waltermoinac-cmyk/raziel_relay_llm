@@ -206,6 +206,15 @@ class RazielSecurity:
             # "In the face of mathematical proof, there is no argument."
             return False
     
+    def public_key_pem(self) -> str:
+        """Return the public key as PEM text, so clients can verify signatures."""
+        if self.public_key is None:
+            raise ValueError("Keys must be generated or loaded before exporting the public key.")
+        return self.public_key.public_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PublicFormat.SubjectPublicKeyInfo,
+        ).decode("ascii")
+
     def save_keys(self, private_key_path: str = "keys/private_key.pem", 
                   public_key_path: str = "keys/public_key.pem") -> bool:
         """

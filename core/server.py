@@ -12,7 +12,7 @@ can fulfill. Be honest about limitations."
 
 from fastapi import FastAPI, HTTPException, Request, Security, Depends
 from fastapi.security import APIKeyHeader
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -333,7 +333,7 @@ def _answer(query: QueryRequest) -> QueryResponse:
             sefer_context=result["sefer_context"],
             mandate_check=result["mandate_check"],
             timestamp=result["timestamp"],
-            signature=signature[:100] + "...",  # Truncate for display
+            signature=signature,
             tier_used=tier_used,
             status=result["status"]
         )
@@ -354,6 +354,12 @@ async def privacy():
         "retention_days": retention_days if answer_log is not None else 0,
         "notice": privacy_notice if answer_log is not None else "",
     }
+
+
+@app.get("/public-key")
+async def get_public_key():
+    """Return the RSA public key (PEM) that verifies the `signature` of `/ask`."""
+    return PlainTextResponse(raziel_security.public_key_pem())
 
 
 @app.get("/health")
