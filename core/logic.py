@@ -45,6 +45,11 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+# Reasoning models spend part of this budget before writing the visible reply. The
+# prompt, not this limit, keeps the note short.
+REVIEW_MAX_TOKENS = 1024
+
+
 def retry_with_exponential_backoff(
     max_retries: int = 3,
     initial_delay: float = 1.0,
@@ -222,7 +227,7 @@ class RazielLogic:
         self.review_stage = None
         self.claude_available = False
         if self.enable_claude:
-            self.review_stage = build_stage_model("REVIEW", temperature=0.5, max_tokens=150)
+            self.review_stage = build_stage_model("REVIEW", temperature=0.5, max_tokens=REVIEW_MAX_TOKENS)
             self.claude_available = self.review_stage.available
             if not self.claude_available:
                 logger.warning(f"Review stage unavailable: {self.review_stage.error} - System will work without it")
@@ -442,6 +447,8 @@ Do not repeat the answer. Do not comment on style."""
             if enhancement and not is_review_approval(enhancement):
                 state["final_response"] = f"{state['final_response']}\n\n{enhancement}"
                 logger.info(f"Review enhanced response: {enhancement[:80]}...")
+            elif not enhancement:
+                logger.warning("Review stage returned an empty reply; the answer was not reviewed")
             else:
                 logger.info("Reviewer approved response without changes")
 
