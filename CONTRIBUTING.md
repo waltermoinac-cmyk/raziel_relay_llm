@@ -35,24 +35,19 @@ refactor, so focused contributions are the most helpful.
 
 ## Testing
 
-Run the tests that touch your change before opening a PR. The router tests
-use pytest and need no network, models or API keys. From the repository root:
+Run the full offline suite before opening a PR. It needs Python 3.11–3.13
+and Node.js 24, but no network access during tests, models or API keys.
+From the repository root:
 
 ```bash
-python -m pip install -r requirements-dev.txt
-python -m pytest tests/test_router.py -q
+python -m pip install -r requirements-dev.txt -r requirements-server.txt
+python -m pytest -q --ignore=tests/test_wisdom_research.py
+node --test tests/test_ui_retry_after.js tests/test_ui_save_answers.js
 ```
 
-For the offline API and static UI tests, install the server dependencies
-from the Quick start as well as the development requirements. The latter
-include HTTPX for FastAPI's TestClient:
-
-```bash
-python -m pytest tests/test_api_access.py tests/test_static_ui.py -q
-```
-
-Other test scripts are still being migrated to pytest. Run those scripts
-individually as needed.
+CI runs these tests on all three Python versions. The research field test
+is excluded because it requires optional research dependencies and network
+access. Run other integration scripts individually as needed.
 
 If you fix a bug, add a test that would have caught it when possible.
 
